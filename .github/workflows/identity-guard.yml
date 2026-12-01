@@ -47,7 +47,7 @@ jobs:
           fetch-depth: 0 # precisa do histórico para varrer os commits do PR
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
