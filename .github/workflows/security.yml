@@ -81,7 +81,7 @@ jobs:
           ! grep -qiE "has the following vulnerable|has a known" vulnerable.txt
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
