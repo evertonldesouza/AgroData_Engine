@@ -11,6 +11,11 @@ contribuição real.
 4. Garanta que os três conjuntos de testes passam.
 5. Abra o PR preenchendo o template (Why / What / How).
 
+Durante o trabalho, siga a metodologia do projeto: skills do Superpowers em
+[`skills/`](skills/README.md) — brainstorm antes de construir, plano antes de
+implementar, TDD na implementação, verificação antes de concluir. Mapa e regras
+em [`AGENTS.md`](./AGENTS.md); mecanismo em [`docs/superpowers.md`](./docs/superpowers.md).
+
 ## Commits
 
 ```text

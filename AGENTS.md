@@ -61,6 +61,33 @@ cd src/frontend
 npm run lint && npm run test && npm run build
 ```
 
+## Metodologia de trabalho (Superpowers)
+
+Este repositório usa as skills do [Superpowers](https://github.com/obra/superpowers),
+copiadas em [`skills/`](skills/README.md) (MIT, versão 7.1.0). **Antes de qualquer
+tarefa não trivial** — e antes de planejar ou codificar — verifique se uma skill se
+aplica, leia o `SKILL.md` correspondente e anuncie "Using `<skill>` to `<purpose>`"
+antes de seguir:
+
+| Tarefa | Skill |
+| --- | --- |
+| pedido vago / "vamos construir X" | `brainstorming` |
+| plano de implementação aprovado | `writing-plans` |
+| executar o plano | `executing-plans` ou `subagent-driven-development` |
+| implementar feature ou correção | `test-driven-development` |
+| investigar bug | `systematic-debugging` |
+| revisar / responder a revisão | `requesting-code-review`, `receiving-code-review` |
+| concluir a branch (testes, merge/PR) | `finishing-a-development-branch` |
+| declarar uma mudança pronta | `verification-before-completion` |
+
+O bootstrap completo (como encontrar e quando invocar) está em
+[`skills/using-superpowers/SKILL.md`](skills/using-superpowers/SKILL.md).
+
+**Precedência:** as regras deste arquivo e as instruções diretas do usuário vêm
+**antes** das skills — a própria declaração do Superpowers estabelece essa ordem.
+Detalhes, atualização do upstream e instalação por harness em
+[`docs/superpowers.md`](docs/superpowers.md).
+
 ## Antes de concluir uma mudança
 
 1. Rodar os testes do módulo alterado.

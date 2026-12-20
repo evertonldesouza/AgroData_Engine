@@ -13,6 +13,7 @@ decisão e consequências — inclusive as negativas.
 | [0006](./0006-http-caching-and-conditional-get.md) | Cache em processo + `ETag`/`304` nos endpoints de leitura | aceito |
 | [0007](./0007-prometheus-metrics-in-process.md) | Métricas Prometheus em processo, sem OpenTelemetry | aceito |
 | [0008](./0008-documentacao-como-criterio-de-aceite.md) | Documentação é critério de aceite e é verificada por CI | aceito |
+| [0009](./0009-superpowers-vendorizado.md) | Metodologia Superpowers vendorizada em `skills/` | aceito |
 
 Formato baseado em [Michael Nygard](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions).
-Ao propor uma mudança estrutural, adicione `0009-....md` e atualize esta tabela.
+Ao propor uma mudança estrutural, adicione `0010-....md` e atualize esta tabela.
