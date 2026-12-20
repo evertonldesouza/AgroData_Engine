@@ -29,7 +29,7 @@ deliberadamente de **superfície mínima** ([ADR 0004](./adr/0004-public-read-on
 | Health check sem detalhe sensível | `/health` expõe status e duração; a connection string aparece mascarada (`masked_database_url`) | `docs/api.md` |
 | Cache público sem dado privado | `Cache-Control: public` só nas rotas de leitura pública | `CachingEndpointTests` |
 | Cadeia de dependências | Dependabot (NuGet, npm, pip, Actions) + `security.yml` | `Dependency audit` |
-| Análise estática | CodeQL com `security-and-quality` em C#, TypeScript e Python | `CodeQL (…)` |
+| Análise estática | CodeQL com `security-and-quality` em C#, TypeScript e Python; `paths-ignore` em `skills/` (código terceiro vendorizado, MIT — ADR 0009) | `CodeQL (…)` |
 | Auditoria de vulnerabilidade | `dotnet list package --vulnerable --include-transitive`, `npm audit --omit=dev --audit-level=high`, `pip-audit --strict` | `Dependency audit`, semanal |
 | Divulgação responsável | `SECURITY.md` (canal privado, prazo de resposta) | GitHub → Security |
 
