@@ -25,6 +25,15 @@ git diff --stat skills/          # revisar o que mudou
 O `--exclude` protege este README e a licença cópia local de serem apagados
 pelo `--delete`. Atualize também a versão citada acima e no CHANGELOG.
 
+## Fora da análise estática
+
+O CodeQL do projeto ignora `skills/` (`.github/codeql/codeql-config.yml`):
+este é código de terceiros mantido pelo upstream — auditoria dele é com eles.
+O PR que trouxe o diretório revelou 4 alertas no script de exemplo
+`brainstorming/scripts/server.cjs` (servidor local da *visual companion*,
+recurso opcional); nenhum deles é código nosso. Detalhes em
+[`docs/seguranca.md`](../docs/seguranca.md).
+
 ## O que **não** foi copiado
 
 Só o núcleo portátil (`skills/`). Os manifests de plugin por harness

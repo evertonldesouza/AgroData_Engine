@@ -44,6 +44,8 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           queries: security-and-quality
+          # skills/ é código de terceiros vendorizado (MIT); ver .github/codeql/.
+          config-file: .github/codeql/codeql-config.yml
 
       - name: Set up .NET
         if: matrix.language == 'csharp'

@@ -57,6 +57,10 @@ Vendorizar o núcleo do Superpowers **neste repositório**:
 - `skills/` fica fora da varredura do `check_docs.py` (que cobre `*.md` da raiz,
   `docs/` e `.github/`) — o material upstream não é reescrito nem validado por
   nós; links internos deles são responsabilidade deles na atualização.
+- `skills/` também fica **fora do CodeQL** (`.github/codeql/codeql-config.yml`):
+  o PR que introduziu o diretório acusou 4 alertas no script de exemplo
+  `brainstorming/scripts/server.cjs` do upstream — código terceiro, não nosso.
+  Nossa análise continua cobrindo `src/` e `scripts/` sem exceção.
 
 ## Alternativas descartadas
 

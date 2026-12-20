@@ -18,6 +18,9 @@ Metodologia [Superpowers](https://github.com/obra/superpowers) versionada no pro
   upstream e instalação opcional por harness.
 - **[ADR 0009](docs/adr/0009-superpowers-vendorizado.md)**: por que vendorizar em
   `skills/` em vez de plugin por máquina ou submodule.
+- **`.github/codeql/codeql-config.yml`**: `paths-ignore` para `skills/` — o
+  CodeQL audita só código próprio (`src/`, `scripts/`); o espelho do upstream
+  (MIT) é auditado por ele.
 
 ## [3.2.3] — 2026-11-23
 

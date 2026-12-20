@@ -1,0 +1,9 @@
+# Análise estática do código próprio apenas.
+#
+# `skills/` é código de terceiros vendorizado (espelho do obra/superpowers,
+# licença MIT, mantido pelo upstream) — ver ADR 0009 e docs/superpowers.md.
+# Auditoria dele é responsabilidade do upstream; nosso CodeQL cobre primeiro-mão
+# (`src/`, `scripts/`). O PR que introduziu o diretório revelou 4 alertas no
+# script de exemplo `skills/brainstorming/scripts/server.cjs` — deles.
+paths-ignore:
+  - skills
