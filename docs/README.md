@@ -19,6 +19,7 @@ que não é verificada apodrece — por isso ela tem teste próprio
 | [CI/CD](./ci-cd.md) | quais workflows existem, quais são gates, como publicar e reverter | contribuidor, mantenedor |
 | [Identidade e autoria](./identidade-e-autoria.md) | como o histórico garante que o commit é seu (hooks, guarda e CI) | contribuidor |
 | [Superpowers](./superpowers.md) | como a metodologia para agentes é versionada e usada (skills) | contribuidor |
+| [Desenho — Expansão (A)](./superpowers/specs/2026-12-27-expansao-agrodata-design.md) | desenho aprovado antes de construir: dados reais + 9 commodities | mantenedor, contribuidor |
 | [ADRs](./adr/README.md) | por que cada decisão estrutural foi tomada (e o que foi descartado) | qualquer um |
 | [Changelog](../CHANGELOG.md) | o que mudou em cada versão | qualquer um |
 
@@ -37,6 +38,7 @@ A dúvida "onde escrevo isso?" tem resposta curta:
 | Workflow, gate, required check, deploy, rollback | [`ci-cd.md`](./ci-cd.md) |
 | Assinatura/autoria de commit, hook de ferramenta, trailer de coautoria | [`identidade-e-autoria.md`](./identidade-e-autoria.md) |
 | Metodologia de trabalho, skills de agente, workflow do Superpowers | [`superpowers.md`](./superpowers.md) |
+| Desenho de feature grande (spec, antes de construir) | novo arquivo em [`superpowers/specs/`](./superpowers/specs/2026-12-27-expansao-agrodata-design.md) + linha no mapa acima |
 | Comportamento visível ao usuário, versão | [`CHANGELOG.md`](../CHANGELOG.md) + roadmap do [README](../README.md) |
 
 Regra prática: **se a informação vai ser necessária de novo daqui a três meses,
