@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { exportCsvUrl, fetchAlerts, normalizeAlert } from './alerts'
+import { exportCsvUrl, fetchAlertHistory, fetchAlerts, normalizeAlert } from './alerts'
 import { requestJson } from './client'
 
 vi.mock('./client', async (importOriginal) => {
@@ -88,6 +88,36 @@ describe('fetchAlerts', () => {
     await fetchAlerts({ signal })
 
     expect(mockedRequest).toHaveBeenCalledWith('/api/alerts', { signal })
+  })
+})
+
+describe('fetchAlertHistory', () => {
+  it('normalises every event and forwards the window', async () => {
+    mockedRequest.mockResolvedValue([
+      { symbol: 'soja', kind: 'PriceSpike', severity: 'Critical', changePercent: 3.7 },
+      { symbol: 'milho', kind: 'PriceDrop', severity: 'Warning', changePercent: -1.7 },
+    ])
+
+    const history = await fetchAlertHistory(7)
+
+    expect(mockedRequest).toHaveBeenCalledWith('/api/alerts/history?days=7', undefined)
+    expect(history).toHaveLength(2)
+    expect(history[0]).toMatchObject({ symbol: 'SOJA', kind: 'up', severity: 'critical' })
+    expect(history[1]).toMatchObject({ symbol: 'MILHO', kind: 'down', severity: 'warning' })
+  })
+
+  it('defaults to a 7 day window', async () => {
+    mockedRequest.mockResolvedValue([])
+
+    await fetchAlertHistory()
+
+    expect(mockedRequest).toHaveBeenCalledWith('/api/alerts/history?days=7', undefined)
+  })
+
+  it('returns an empty list for an unexpected payload', async () => {
+    mockedRequest.mockResolvedValue({ detail: 'nope' })
+
+    await expect(fetchAlertHistory(30)).resolves.toEqual([])
   })
 })
 
