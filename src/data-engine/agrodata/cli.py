@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from agrodata import __version__
 from agrodata.analytics import DEFAULT_WINDOW, analyze
+from agrodata.backfill import run_backfill
 from agrodata.collectors import build_collector
 from agrodata.config import Settings, get_settings
 from agrodata.db import (
@@ -65,6 +66,16 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="SECONDS",
         help="skip quotes identical to one stored within this window",
     )
+
+    backfill = subparsers.add_parser(
+        "backfill", help="fill the warehouse with the full CEPEA price series (manual)"
+    )
+    add_common(backfill)
+    backfill.add_argument(
+        "--symbols",
+        help="comma separated symbols (default: every commodity with a public series)",
+    )
+    backfill.add_argument("--dry-run", action="store_true", help="report without writing")
 
     analytics = subparsers.add_parser("analyze", help="print moving average trends")
     add_common(analytics)
@@ -117,6 +128,29 @@ def _collect(
             f"collector : {collector.name}",
             f"inserted  : {report.inserted}",
             f"skipped   : {report.skipped}",
+            f"errors    : {len(report.errors)}",
+            f"duration  : {report.duration_ms} ms",
+            *(f"  ! {error}" for error in report.errors),
+        ]
+    )
+    _emit(report.as_dict(), as_json=args.json, text=text)
+    return 0 if report.ok else 1
+
+
+def _backfill(
+    args: argparse.Namespace, settings: Settings, session_factory: sessionmaker[Session]
+) -> int:
+    report = run_backfill(
+        settings,
+        session_factory,
+        symbols=_parse_symbols(args.symbols),
+        dry_run=args.dry_run,
+    )
+    text = "\n".join(
+        [
+            f"inserted  : {report.inserted}",
+            f"skipped   : {report.skipped}",
+            f"pending   : {len(report.samples) if args.dry_run else 'n/a'}",
             f"errors    : {len(report.errors)}",
             f"duration  : {report.duration_ms} ms",
             *(f"  ! {error}" for error in report.errors),
@@ -250,6 +284,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "collect":
         return _collect(args, settings, session_factory)
+    if args.command == "backfill":
+        return _backfill(args, settings, session_factory)
     if args.command == "analyze":
         return _analyze(args, session_factory)
 

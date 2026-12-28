@@ -21,6 +21,8 @@ import logging
 import re
 from datetime import UTC, datetime
 
+import requests
+
 from agrodata.schemas import PriceSample
 
 logger = logging.getLogger(__name__)
@@ -101,4 +103,33 @@ def parse_series_page(html: str, symbol: str) -> list[PriceSample]:
     return samples
 
 
-__all__ = ["parse_series_number", "parse_series_page"]
+#: Same identification as the hourly collector: honest identification and a
+#: contact point for the site's administrators.
+_USER_AGENT = "agrodata-engine/3.3 (+https://github.com/evertonldesouza/AgroData_Engine)"
+
+
+def fetch_series_page(
+    url: str,
+    *,
+    session: requests.Session | None = None,
+    timeout_seconds: float = 30.0,
+) -> str:
+    """Download a series page. Manual command: one attempt, no retry loop."""
+    http = session or requests.Session()
+    response = http.get(url, timeout=timeout_seconds, headers={"User-Agent": _USER_AGENT})
+    response.raise_for_status()
+    return response.text
+
+
+def parse_file_series(path: str, symbol: str) -> list[PriceSample]:
+    """Parse a saved series page. Used by ``agrodata verify-source --series``."""
+    with open(path, encoding="utf-8") as handle:
+        return parse_series_page(handle.read(), symbol)
+
+
+__all__ = [
+    "fetch_series_page",
+    "parse_file_series",
+    "parse_series_number",
+    "parse_series_page",
+]
