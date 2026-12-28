@@ -138,6 +138,25 @@ def test_verify_source_parses_a_saved_page(
     assert payload["price"] == 136.42
 
 
+def test_verify_source_reads_a_series_page(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from agrodata.cli import main
+
+    fixture = Path(__file__).parent / "fixtures" / "cepea_series_cafe.html"
+    page = tmp_path / "cafe.html"
+    page.write_text(fixture.read_text(encoding="utf-8"), encoding="utf-8")
+
+    assert (
+        main(["verify-source", "--html", str(page), "--symbol", "CAFE", "--series", "--json"]) == 0
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["parsed"] is True
+    assert payload["samples"] == 6
+    assert payload["first"] == "1996-09-02"
+    assert payload["last"] == "1996-09-09"
+
+
 def test_verify_source_reports_an_unparseable_page(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -93,6 +93,11 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(verify)
     verify.add_argument("--html", required=True, help="path to a saved indicator page")
     verify.add_argument("--symbol", required=True, help="symbol the page belongs to")
+    verify.add_argument(
+        "--series",
+        action="store_true",
+        help="the page is a price-series page (full history), not the daily indicator",
+    )
     subparsers.add_parser("version", help="print the engine version")
     return parser
 
@@ -218,6 +223,9 @@ def _check(settings: Settings, *, as_json: bool) -> int:
 
 def _verify_source(args: argparse.Namespace) -> int:
     """Parse a saved page so a layout change can be checked without the network."""
+    if args.series:
+        return _verify_series(args)
+
     from agrodata.collectors.cepea import parse_file
 
     sample = parse_file(args.html, args.symbol)
@@ -245,6 +253,41 @@ def _verify_source(args: argparse.Namespace) -> int:
                 f"price     : {sample.price:.2f}",
                 f"timestamp : {sample.timestamp.isoformat()}",
                 f"source    : {sample.source}",
+            ]
+        ),
+    )
+    return 0
+
+
+def _verify_series(args: argparse.Namespace) -> int:
+    """Offline check of a saved price-series page (full history)."""
+    from agrodata.collectors.cepea_series import parse_file_series
+
+    samples = parse_file_series(args.html, args.symbol)
+    if not samples:
+        _emit(
+            {"symbol": args.symbol.upper(), "parsed": False, "samples": 0},
+            as_json=args.json,
+            text=f"could not parse {args.html} — the series layout probably changed",
+        )
+        return 1
+
+    payload = {
+        "symbol": samples[0].symbol,
+        "samples": len(samples),
+        "first": samples[0].timestamp.date().isoformat(),
+        "last": samples[-1].timestamp.date().isoformat(),
+        "parsed": True,
+    }
+    _emit(
+        payload,
+        as_json=args.json,
+        text="\n".join(
+            [
+                f"symbol    : {payload['symbol']}",
+                f"samples   : {payload['samples']}",
+                f"first     : {payload['first']}",
+                f"last      : {payload['last']}",
             ]
         ),
     )
