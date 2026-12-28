@@ -20,6 +20,7 @@ que não é verificada apodrece — por isso ela tem teste próprio
 | [Identidade e autoria](./identidade-e-autoria.md) | como o histórico garante que o commit é seu (hooks, guarda e CI) | contribuidor |
 | [Superpowers](./superpowers.md) | como a metodologia para agentes é versionada e usada (skills) | contribuidor |
 | [Desenho — Expansão (A)](./superpowers/specs/2026-12-27-expansao-agrodata-design.md) | desenho aprovado antes de construir: dados reais + 9 commodities | mantenedor, contribuidor |
+| [Desenho — Fase B](./superpowers/specs/2026-12-28-fase-b-analitica-design.md) | desenho analítico: backfill, dólar PTAX, volatilidade/sazonalidade/correlação | mantenedor, contribuidor |
 | [Plano — Expansão (A)](./superpowers/plans/2026-12-27-expansao-agrodata.md) | plano task-a-task que implementa o desenho aprovado | executor da implementação |
 | [ADRs](./adr/README.md) | por que cada decisão estrutural foi tomada (e o que foi descartado) | qualquer um |
 | [Changelog](../CHANGELOG.md) | o que mudou em cada versão | qualquer um |
