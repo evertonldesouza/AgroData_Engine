@@ -1,5 +1,6 @@
 import { Suspense, lazy, useMemo, useState } from 'react'
 import AlertPanel from './components/AlertPanel'
+import AnalyticsPanel from './components/AnalyticsPanel'
 import ErrorBanner from './components/ErrorBanner'
 import EmptyState from './components/EmptyState'
 import Footer from './components/Footer'
@@ -11,6 +12,7 @@ import TickerCard from './components/TickerCard'
 import { API_BASE_URL } from './api/client'
 import { useAlerts } from './hooks/useAlerts'
 import { useAlertHistory } from './hooks/useAlertHistory'
+import { useAnalytics } from './hooks/useAnalytics'
 import { useCommodities } from './hooks/useCommodities'
 import { useCommodityMeta } from './hooks/useCommodityMeta'
 import { usePriceHistory } from './hooks/usePriceHistory'
@@ -32,6 +34,10 @@ export default function App() {
   const symbols = useMemo(() => snapshots.map((snapshot) => snapshot.symbol), [snapshots])
   const [range, setRange] = useState(DEFAULT_RANGE)
   const { histories } = usePriceHistory(symbols, { points: range })
+
+  const [analyzedSymbol, setAnalyzedSymbol] = useState(null)
+  const activeSymbol = analyzedSymbol ?? symbols[0] ?? null
+  const analytics = useAnalytics(activeSymbol)
 
   const rows = useMemo(() => mergeSeries(histories), [histories])
   const readings = useMemo(
@@ -101,6 +107,15 @@ export default function App() {
 
           <div className="mb-6">
             <AlertPanel alerts={alerts} status={alertsStatus} history={alertHistory} />
+          </div>
+
+          <div className="mb-6">
+            <AnalyticsPanel
+              symbols={symbols}
+              symbol={activeSymbol}
+              analytics={analytics}
+              onSymbolChange={setAnalyzedSymbol}
+            />
           </div>
 
           <div className="grid gap-6 xl:grid-cols-[1.65fr_1fr]">

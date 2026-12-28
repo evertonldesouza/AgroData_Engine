@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import AlertBadge from './AlertBadge'
 import AlertPanel from './AlertPanel'
+import AnalyticsPanel from './AnalyticsPanel'
 import EmptyState from './EmptyState'
 import ExportCsvLink from './ExportCsvLink'
 import Header from './Header'
@@ -190,5 +191,86 @@ describe('alerts', () => {
 
   it('renders nothing without a symbol', () => {
     expect(renderToStaticMarkup(<ExportCsvLink symbol="" />)).toBe('')
+  })
+})
+
+describe('AnalyticsPanel', () => {
+  const analytics = {
+    status: 'ready',
+    volatility: { symbol: 'SOJA', dailyPercent: 0.14, annualizedPercent: 2.26, samples: 500 },
+    seasonality: {
+      symbol: 'SOJA',
+      months: [
+        { month: 1, avgPercent: 1.2, medianPercent: 1.0, samples: 3 },
+        ...Array.from({ length: 11 }, () => null),
+      ],
+    },
+    correlation: { symbol: 'SOJA', correlation: 0.42, samples: 39, minimumSamples: 30, reason: null },
+  }
+
+  it('renders the three sections with the visible sample counts', () => {
+    const html = renderToStaticMarkup(
+      <AnalyticsPanel
+        symbols={['SOJA', 'CAFE']}
+        symbol="SOJA"
+        analytics={analytics}
+        onSymbolChange={() => {}}
+      />,
+    )
+
+    expect(html).toContain('Análises')
+    expect(html).toContain('Volatilidade')
+    expect(html).toContain('Sazonalidade')
+    expect(html).toContain('Correlação')
+    expect(html).toContain('anualizada ×√252')
+    expect(html).toContain('n = 500 retornos diários')
+    expect(html).toContain('n=3')
+    expect(html).toContain('+0,42')
+    expect(html).toContain('n = 39 retornos sobrepostos')
+    expect(html).toContain('Soja')
+  })
+
+  it('says the sample is insufficient when the correlation is null', () => {
+    const html = renderToStaticMarkup(
+      <AnalyticsPanel
+        symbols={['SOJA']}
+        symbol="SOJA"
+        analytics={{ ...analytics, correlation: { ...analytics.correlation, correlation: null, samples: 2 } }}
+        onSymbolChange={() => {}}
+      />,
+    )
+
+    expect(html).toContain('amostra insuficiente')
+    expect(html).toContain('n = 2')
+    expect(html).not.toContain('+0,42')
+  })
+
+  it('marks months without observations as empty slots', () => {
+    const html = renderToStaticMarkup(
+      <AnalyticsPanel symbols={['SOJA']} symbol="SOJA" analytics={analytics} onSymbolChange={() => {}} />,
+    )
+
+    expect(html).toContain('sem amostra neste mês')
+  })
+
+  it('shows the calculating state while the requests are in flight', () => {
+    const html = renderToStaticMarkup(
+      <AnalyticsPanel
+        symbols={['SOJA']}
+        symbol="SOJA"
+        analytics={{ status: 'loading', volatility: null, seasonality: null, correlation: null }}
+        onSymbolChange={() => {}}
+      />,
+    )
+
+    expect(html).toContain('calculando')
+  })
+
+  it('falls back to the empty state without symbols', () => {
+    const html = renderToStaticMarkup(
+      <AnalyticsPanel symbols={[]} symbol={null} analytics={null} onSymbolChange={() => {}} />,
+    )
+
+    expect(html).toContain('sem dados disponíveis')
   })
 })
