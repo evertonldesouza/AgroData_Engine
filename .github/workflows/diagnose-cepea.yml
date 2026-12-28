@@ -60,7 +60,7 @@ jobs:
       - name: Diagnostics as annotations (logs are unreachable from the sandbox)
         run: |
           python3 - <<'PY'
-          import pathlib
+          import re
 
           import requests
 
@@ -85,13 +85,29 @@ jobs:
                   f" lastprice={samples[-1].price if samples else '-'}"
               )
               print(f"::notice title=static-html-{symbol}::{message}")
+              if symbol == "CAFE":
+                  for index, src in enumerate(
+                      re.findall(r'<script[^>]*src="([^"]+)"', html, re.I)[:12]
+                  ):
+                      print(f"::notice title=cafe-script-{index}::{src[:120]}")
+                  endpoints = re.findall(
+                      r"(?:url|action|src)\s*[:=]\s*[\"']([^\"']*(?:json|ajax|handler"
+                      r"|data|csv|txt|aspx|ashx)[^\"']*)[\"']",
+                      html,
+                      re.I,
+                  )
+                  seen: list[str] = []
+                  for item in endpoints:
+                      if item not in seen and len(seen) < 14:
+                          seen.append(item)
+                          print(f"::notice title=cafe-endpoint::{item[:140]}")
           PY
 
-      - name: Warehouse row counts per symbol (annotations)
+      - name: Warehouse rows per symbol+source (annotations)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          echo '### Contagens do warehouse (por símbolo)' >> "$GITHUB_STEP_SUMMARY"
+          echo '### Contagens do warehouse (por símbolo e fonte)' >> "$GITHUB_STEP_SUMMARY"
           python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
           import os
 
@@ -100,15 +116,15 @@ jobs:
           engine = create_engine(os.environ["DATABASE_URL"])
           with engine.connect() as connection:
               rows = connection.execute(text(
-                  'SELECT "Symbol", COUNT(*), MIN("Timestamp"), MAX("Timestamp") '
-                  'FROM "Commodities" GROUP BY "Symbol" ORDER BY "Symbol"'
+                  'SELECT "Symbol", "Source", COUNT(*), MIN("Timestamp"), MAX("Timestamp") '
+                  'FROM "Commodities" GROUP BY "Symbol", "Source" ORDER BY "Symbol"'
               )).all()
-          print("| Symbol | Rows | First | Last |")
-          print("| --- | --- | --- | --- |")
-          for symbol, count, first, last in rows:
-              print(f"| {symbol} | {count} | {first} | {last} |")
-              print(f"::notice title=warehouse-{symbol}::"
-                    f"rows={count} first={first} last={last}")
+          print("| Symbol | Source | Rows | First | Last |")
+          print("| --- | --- | --- | --- | --- |")
+          for symbol, source, count, first, last in rows:
+              print(f"| {symbol} | {source} | {count} | {first} | {last} |")
+              print(f"::notice title=warehouse-{symbol}::{source}"
+                    f" rows={count} first={first} last={last}")
           PY
 
       - name: Upload raw pages
