@@ -8,6 +8,23 @@ export async function fetchSnapshots(options) {
 }
 
 /**
+ * Display metadata (name, unit, decimal places) of every tracked commodity.
+ * Static catalog data; the endpoint is newer than the dashboard, so the shape
+ * is defensive and an unexpected payload degrades to an empty list.
+ */
+export async function fetchCommodityMeta(options) {
+  const payload = await requestJson('/api/commodities/meta', options)
+  return Array.isArray(payload)
+    ? payload.map((entry) => ({
+        symbol: String(entry?.symbol ?? '').toUpperCase(),
+        displayName: String(entry?.displayName ?? ''),
+        unit: String(entry?.unit ?? ''),
+        decimals: Number(entry?.decimals),
+      }))
+    : []
+}
+
+/**
  * Price history of one symbol.
  *
  * @param {string} symbol ticker, e.g. `SOJA`

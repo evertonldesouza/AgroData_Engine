@@ -11,6 +11,7 @@ import TickerCard from './components/TickerCard'
 import { API_BASE_URL } from './api/client'
 import { useAlerts } from './hooks/useAlerts'
 import { useCommodities } from './hooks/useCommodities'
+import { useCommodityMeta } from './hooks/useCommodityMeta'
 import { usePriceHistory } from './hooks/usePriceHistory'
 import { flattenReadings, mergeSeries } from './lib/series'
 
@@ -24,6 +25,7 @@ export default function App() {
   const { snapshots, status, error, lastUpdated, isRefreshing, retryInSeconds, refresh } =
     useCommodities()
   const { alerts, status: alertsStatus } = useAlerts()
+  useCommodityMeta()
 
   const symbols = useMemo(() => snapshots.map((snapshot) => snapshot.symbol), [snapshots])
   const [range, setRange] = useState(DEFAULT_RANGE)

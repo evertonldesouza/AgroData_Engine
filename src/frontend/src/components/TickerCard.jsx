@@ -16,7 +16,7 @@ export default function TickerCard({ snapshot }) {
   return (
     <article
       className="group relative flex-1 overflow-hidden rounded-2xl border border-white/10 bg-zinc-900/40 p-5 shadow-xl backdrop-blur-xl transition-colors duration-300 hover:border-white/20"
-      aria-label={`${meta.label}: ${formatCurrency(price)}${hasDelta ? `, variação de ${formatPercent(deltaPercent)}` : ''}`}
+      aria-label={`${meta.label}: ${formatCurrency(price, meta.decimals ?? 2)}${hasDelta ? `, variação de ${formatPercent(deltaPercent)}` : ''}`}
     >
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-px opacity-60"
@@ -52,7 +52,7 @@ export default function TickerCard({ snapshot }) {
 
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="font-mono text-3xl font-bold tracking-tight text-white tabular-nums">
-          {formatCurrency(price)}
+          {formatCurrency(price, meta.decimals ?? 2)}
         </span>
         {delta !== null && (
           <span className={`font-mono text-xs tabular-nums ${style.text}`}>

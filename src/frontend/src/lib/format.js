@@ -1,11 +1,26 @@
 /** Locale-aware formatting helpers. All of them are pure and unit tested. */
 
-const CURRENCY = new Intl.NumberFormat('pt-BR', {
-  style: 'currency',
-  currency: 'BRL',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-})
+// Commodities quote with different decimal places (etanol has 3), so the
+// formatters are cached per digit count instead of rebuilt on every call.
+const CURRENCY_FORMATTERS = new Map()
+
+const currencyFormatter = (digits) => {
+  const key = Number.isFinite(digits) ? digits : 2
+  if (!CURRENCY_FORMATTERS.has(key)) {
+    CURRENCY_FORMATTERS.set(
+      key,
+      new Intl.NumberFormat('pt-BR', {
+        style: 'currency',
+        currency: 'BRL',
+        minimumFractionDigits: key,
+        maximumFractionDigits: key,
+      }),
+    )
+  }
+  return CURRENCY_FORMATTERS.get(key)
+}
+
+const CURRENCY = currencyFormatter(2)
 
 const TIME = new Intl.DateTimeFormat('pt-BR', {
   hour: '2-digit',
@@ -21,9 +36,9 @@ const DATE_TIME = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'America/Sao_Paulo',
 })
 
-/** `136.42` -> `R$ 136,42` */
-export function formatCurrency(value) {
-  return Number.isFinite(value) ? CURRENCY.format(value) : '—'
+/** `136.42` -> `R$ 136,42`; `formatCurrency(2.851, 3)` -> `R$ 2,851` */
+export function formatCurrency(value, digits = 2) {
+  return Number.isFinite(value) ? currencyFormatter(digits).format(value) : '—'
 }
 
 /** `-2.21` -> `-R$ 2,21` */
