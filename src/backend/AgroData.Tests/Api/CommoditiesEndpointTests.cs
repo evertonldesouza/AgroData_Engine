@@ -65,7 +65,8 @@ public sealed class CommoditiesEndpointTests : IClassFixture<ApiFactory>
         Assert.Equal("BRL / litro", etanol.Unit);
         Assert.Equal(3, etanol.Decimals);
 
-        Assert.Equal("public, max-age=86400", response.Headers.CacheControl.ToString());
+        var cacheControl = response.Headers.CacheControl?.ToString();
+        Assert.Equal("public, max-age=86400", cacheControl);
     }
 
     [Fact]
