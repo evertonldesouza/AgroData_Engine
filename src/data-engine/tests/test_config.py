@@ -3,7 +3,13 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from agrodata.config import CEPEA_URLS, DEFAULT_SOURCE_LABELS, DEFAULT_SYMBOLS, Settings
+from agrodata.config import (
+    CEPEA_SERIES,
+    CEPEA_URLS,
+    DEFAULT_SOURCE_LABELS,
+    DEFAULT_SYMBOLS,
+    Settings,
+)
 
 
 def test_symbols_are_parsed_from_a_comma_separated_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -47,6 +53,25 @@ def test_default_symbols_have_nine_commodities() -> None:
 def test_cepea_urls_cover_all_defaults() -> None:
     assert set(DEFAULT_SYMBOLS) <= set(CEPEA_URLS)
     assert all(url.startswith("https://www.cepea.esalq.usp.br/") for url in CEPEA_URLS.values())
+
+
+def test_series_map_covers_every_commodity_with_a_public_series() -> None:
+    expected = {
+        "SOJA": ("soja.aspx", "id=92"),
+        "MILHO": ("milho.aspx", "id=77"),
+        "CAFE": ("cafe.aspx", "id=23"),
+        "ACUCAR": ("acucar.aspx", "id=53"),
+        "BOI": ("boi-gordo.aspx", "id=2"),
+        "ALGODAO": ("algodao.aspx", "id=54"),
+        "TRIGO": ("trigo.aspx", "id=178"),
+        "ETANOL": ("etanol.aspx", "id=103"),
+    }
+    for symbol, (page, series_id) in expected.items():
+        assert CEPEA_SERIES[symbol].endswith(f"series/{page}?{series_id}")
+
+    # Verified on the live site: the citros page links no series for the
+    # "Laranja Indústria" table the daily collector ingests.
+    assert "LARANJA" not in CEPEA_SERIES
 
 
 def test_default_source_is_cepea(monkeypatch: pytest.MonkeyPatch) -> None:
