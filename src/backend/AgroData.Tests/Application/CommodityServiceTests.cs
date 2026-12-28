@@ -238,11 +238,11 @@ public sealed class CommodityServiceTests
             })
             .ToList();
 
+        // The service passes the symbol as typed (the repository normalises it),
+        // so the mock must expect the trimmed, un-normalised value.
         _repository
             .Setup(repository => repository.GetSeriesAsync(
-                "ETANOL",
-                It.IsAny<DateTime>(),
-                It.IsAny<CancellationToken>()))
+                "etanol", It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(rows);
 
         var series = await _service.GetSeriesAsync(" etanol ", start);

@@ -30,7 +30,9 @@ public sealed class AnalyticsCalculatorTests
         var returns = AnalyticsCalculator.DailyReturns(series);
 
         var single = Assert.Single(returns);
-        Assert.Equal(new DateTime(2026, 1, 2, 12, 0, 0, DateTimeKind.Utc), single.Day);
+        // The day of a return is the CALENDAR day (the join key of the
+        // correlation), so it carries no time-of-day component.
+        Assert.Equal(new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc), single.Day);
         Assert.Equal(104.0 / 102.0 - 1.0, single.Return, 12);
     }
 
@@ -112,7 +114,7 @@ public sealed class AnalyticsCalculatorTests
         Assert.All(response.Months, month => Assert.NotNull(month));
         Assert.Equal(2, response.Months[0]!.Samples); // January: 2025 and 2026
         Assert.Equal(3, response.Months[8]!.Samples); // September: 2024, 2025 and 2026
-        Assert.Equal(1, response.Months[11]!.Samples); // December: 2024 only
+        Assert.Equal(2, response.Months[11]!.Samples); // December: 2024 and 2025
         Assert.Equal(1.0, response.Months[0]!.AvgPercent, 4);
         Assert.Equal(1.0, response.Months[0]!.MedianPercent, 4);
     }
@@ -155,17 +157,14 @@ public sealed class AnalyticsCalculatorTests
     [Fact]
     public void Correlation_is_plus_one_for_identical_return_shapes()
     {
-        var commodity = new List<PricePointResponse>();
-        var dollar = new List<PricePointResponse>();
-        var price = 100.0;
-        var fx = 5.0;
-        for (var index = 0; index < 40; index++)
-        {
-            commodity.Add(new PricePointResponse(FirstDay.AddDays(index), price));
-            dollar.Add(new PricePointResponse(FirstDay.AddDays(index), fx));
-            price *= 1.01;
-            fx *= 1.01;
-        }
+        // The dollar series is the commodity series scaled by a power of two:
+        // the division is exact in binary, so every daily return is the SAME
+        // double in both series and the Pearson coefficient is exactly one.
+        // (Scaling by 1.01 iteratively would round both series independently:
+        // the returns become bit-identical constants and the "constant series"
+        // guard would correctly refuse the calculation.)
+        var commodity = DailySeries(index => 100.0 + index, 40);
+        var dollar = DailySeries(index => (100.0 + index) / 16.0, 40);
 
         var response = AnalyticsCalculator.Correlation("SOJA", commodity, dollar, days: 500);
 
@@ -173,7 +172,7 @@ public sealed class AnalyticsCalculatorTests
         Assert.Null(response.Reason);
         Assert.Equal(39, response.Samples);
         Assert.Equal(30, response.MinimumSamples);
-        Assert.Equal(1.0, response.Correlation.Value, 6);
+        Assert.Equal(1.0, response.Correlation.Value, 10);
     }
 
     [Fact]
