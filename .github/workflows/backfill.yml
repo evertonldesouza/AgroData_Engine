@@ -1,0 +1,79 @@
+name: Data · Backfill de série completa
+
+on:
+  workflow_dispatch:
+    inputs:
+      symbols:
+        description: 'Símbolos separados por vírgula (vazio = todos com série pública)'
+        required: false
+        default: ''
+      dry_run:
+        description: 'Reportar sem gravar no banco'
+        type: boolean
+        default: false
+
+concurrency:
+  group: backfill
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: src/data-engine
+
+jobs:
+  backfill:
+    name: Series backfill
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: src/data-engine/pyproject.toml
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Check configuration and connectivity
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          LOG_JSON: 'true'
+        run: agrodata check
+
+      - name: Run backfill
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          LOG_JSON: 'true'
+          LOG_LEVEL: INFO
+        run: |
+          set -o pipefail
+          agrodata backfill \
+            --json \
+            ${{ inputs.symbols && format('--symbols {0}', inputs.symbols) || '' }} \
+            ${{ inputs.dry_run && '--dry-run' || '' }} \
+            | tee backfill-report.json
+
+      - name: Backfill summary
+        if: always()
+        run: |
+          python3 - <<'PY' | tee "$GITHUB_STEP_SUMMARY"
+          import json
+          import pathlib
+
+          try:
+              report = json.loads(pathlib.Path("backfill-report.json").read_text())
+          except Exception:
+              raise SystemExit(0)
+          print(f"inserted: {report.get('inserted')}  skipped: {report.get('skipped')}  ok: {report.get('ok')}")
+          for error in report.get("errors", []):
+              print(f"::error::backfill: {error}")
+          PY

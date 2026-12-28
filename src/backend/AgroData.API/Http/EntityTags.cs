@@ -55,6 +55,24 @@ public static class EntityTags
         return $"\"{hash:x16}-{history.Points.Count}\"";
     }
 
+    /// <summary>Entity tag for a small analytics payload.</summary>
+    /// <param name="kind">Analytics kind, e.g. <c>volatility</c>.</param>
+    /// <param name="symbol">Symbol the analytics were computed for.</param>
+    /// <param name="samples">Sample count reported by the answer.</param>
+    /// <param name="values">Numeric payload values; the order matters.</param>
+    public static string ForAnalytics(string kind, string symbol, int samples, params double[] values)
+    {
+        var hash = Mix(FnvOffsetBasis, kind);
+        hash = Mix(hash, symbol);
+        hash = Mix(hash, samples);
+        foreach (var value in values)
+        {
+            hash = Mix(hash, value);
+        }
+
+        return $"\"{hash:x16}-{samples}\"";
+    }
+
     /// <summary>Most recent timestamp in the collection, as UTC.</summary>
     /// <param name="snapshots">Snapshots returned by the service.</param>
     public static DateTimeOffset? LastModified(IReadOnlyList<CommoditySnapshotResponse> snapshots)

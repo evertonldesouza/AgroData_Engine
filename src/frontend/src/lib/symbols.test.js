@@ -18,7 +18,7 @@ describe('symbolMeta', () => {
       CAFE: ['Café', 'BRL / saca 60 kg', 2],
       ACUCAR: ['Açúcar', 'BRL / saca 50 kg', 2],
       BOI: ['Boi Gordo', 'BRL / arroba 15 kg', 2],
-      ALGODAO: ['Algodão', 'BRL / libra', 2],
+      ALGODAO: ['Algodão', 'centavos BRL / libra-peso', 2],
       TRIGO: ['Trigo', 'BRL / tonelada', 2],
       LARANJA: ['Laranja', 'BRL / caixa 40,8 kg', 2],
       ETANOL: ['Etanol', 'BRL / litro', 4],

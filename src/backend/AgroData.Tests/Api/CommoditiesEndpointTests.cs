@@ -137,4 +137,31 @@ public sealed class CommoditiesEndpointTests : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("gzip", response.Content.Headers.ContentEncoding);
     }
+
+    [Fact]
+    public async Task Snapshots_exclude_symbols_outside_the_commodity_catalog()
+    {
+        using var response = await _client.GetAsync("/api/commodities");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var payload = await response.Content.ReadFromJsonAsync<List<CommoditySnapshotResponse>>(Json);
+
+        Assert.NotNull(payload);
+        // The seed stores USD/BRL quotes; ADR 0011 keeps them off this surface.
+        Assert.DoesNotContain(payload, snapshot => snapshot.Symbol == "USD/BRL");
+        Assert.Equal(new[] { "MILHO", "SOJA" }, payload.Select(snapshot => snapshot.Symbol));
+    }
+
+    [Fact]
+    public async Task History_still_serves_symbols_outside_the_commodity_catalog()
+    {
+        using var response = await _client.GetAsync("/api/commodities/history?symbol=usd/brl&points=10");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var history = await response.Content.ReadFromJsonAsync<CommodityHistoryResponse>(Json);
+
+        Assert.NotNull(history);
+        Assert.Equal("USD/BRL", history.Symbol);
+        Assert.Equal(new[] { 5.30, 5.32, 5.60 }, history.Points.Select(point => point.Price));
+    }
 }

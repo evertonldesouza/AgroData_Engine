@@ -3,6 +3,42 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [3.4.0] — 2026-12-28
+
+Fase B: profundidade analítica — backfill de séries completas (café desde 1996), dólar PTAX no warehouse e volatilidade/sazonalidade/correlação na API e no dashboard.
+
+### Adicionado
+
+- **Backfill de séries completas**: parser das páginas "Série de preços" do
+  CEPEA (formato ponto-decimal), comando `agrodata backfill` idempotente por
+  `(símbolo, data)` com inserção em lotes e relatório JSON, e workflow manual
+  `backfill.yml` com resumo no Actions. Café voltou a 1996; Laranja Indústria
+  não tem série pública e fica de fora (documentado).
+- **Dólar PTAX no warehouse**: coletor do endpoint Olinda do BCB gravando o
+  **fechamento** diário de `USD/BRL` (`Source="PTAX/BCB"`) na tabela
+  `Commodities` — sem migração; comando `agrodata collect-fx` e workflow
+  agendado nos dias úteis (11:00 Brasília). O dólar **nunca aparece como
+  commodity**: filtrado por `CommodityCatalog` fora de snapshots e alertas,
+  legível em `/history` ([ADR 0011](docs/adr/0011-dolar-e-analytics.md)).
+- **Analytics na API**: `GET /api/analytics/volatility` (σ dos retornos
+  diários ×√252, janela 5–500 dias ancorada no dado), `/seasonality` (retorno
+  mensal por mês-calendário; mês sem amostra = `null`) e `/correlation`
+  (Pearson commodity × USD/BRL; abaixo de 30 retornos sobrepostos volta
+  `null` com motivo). Toda resposta carrega `samples` — o n que sustenta o
+  número.
+- **Painel "Análises" no dashboard**: seletor de commodity, volatilidade com
+  nota "anualizada ×√252", barras mensais com n visível por mês e correlação
+  com estado "amostra insuficiente".
+- [ADR 0011](docs/adr/0011-dolar-e-analytics.md): a decisão completa.
+
+### Corrigido
+
+- Unidade do algodão no catálogo (API e dashboard): o indicador CEPEA é
+  publicado em **centavos BRL / libra-peso** — antes exibiria 100×.
+- Regra numérica da série do etanol: datas semanais **únicas** (não faixas) e
+  valores como `0.239` lidos como decimais (agrupamento de milhar nunca
+  começa com `0.`).
+
 ## [3.3.0] — 2026-12-27
 
 Dados reais: o AgroData deixa de ser demo — CEPEA/ESALQ em produção, 9 commodities, alertas por commodity e histórico de disparos.

@@ -48,6 +48,22 @@ DEFAULT_SOURCE_LABELS: dict[str, str] = {
     "cepea": "ESALQ/CEPEA",
 }
 
+#: Full-history "Série de preços" pages (backfill source), ids verified
+#: against the live pages in Phase B. LARANJA is deliberately absent: the
+#: citros page publishes no series link for the "Laranja Indústria" table
+#: the daily collector ingests, and the "Pera In Natura" series is a
+#: different indicator — mixing them would corrupt the analytics.
+CEPEA_SERIES: dict[str, str] = {
+    "SOJA": "https://www.cepea.org.br/br/indicador/series/soja.aspx?id=92",
+    "MILHO": "https://www.cepea.org.br/br/indicador/series/milho.aspx?id=77",
+    "CAFE": "https://www.cepea.org.br/br/indicador/series/cafe.aspx?id=23",
+    "ACUCAR": "https://www.cepea.org.br/br/indicador/series/acucar.aspx?id=53",
+    "BOI": "https://www.cepea.org.br/br/indicador/series/boi-gordo.aspx?id=2",
+    "ALGODAO": "https://www.cepea.org.br/br/indicador/series/algodao.aspx?id=54",
+    "TRIGO": "https://www.cepea.org.br/br/indicador/series/trigo.aspx?id=178",
+    "ETANOL": "https://www.cepea.org.br/br/indicador/series/etanol.aspx?id=103",
+}
+
 
 class Settings(BaseSettings):
     """Runtime configuration for the data engine."""

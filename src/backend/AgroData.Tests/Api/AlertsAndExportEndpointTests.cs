@@ -74,6 +74,26 @@ public sealed class AlertsAndExportEndpointTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Exchange_rate_quotes_never_become_alerts()
+    {
+        // The seed moves USD/BRL +2.8% on its last quote — above every
+        // threshold — yet a currency is never an alert (ADR 0011).
+        using var response = await _client.GetAsync("/api/alerts");
+        var alerts = await response.Content.ReadFromJsonAsync<List<PriceAlert>>(Json);
+
+        Assert.NotNull(alerts);
+        Assert.NotEmpty(alerts);
+        Assert.DoesNotContain(alerts, alert => alert.Symbol == "USD/BRL");
+
+        using var history = await _client.GetAsync("/api/alerts/history?days=30");
+        var events = await history.Content.ReadFromJsonAsync<List<PriceAlert>>(Json);
+
+        Assert.NotNull(events);
+        Assert.NotEmpty(events);
+        Assert.DoesNotContain(events, alert => alert.Symbol == "USD/BRL");
+    }
+
+    [Fact]
     public async Task Export_returns_a_csv_attachment()
     {
         using var response = await _client.GetAsync("/api/commodities/export?symbol=SOJA&points=10");

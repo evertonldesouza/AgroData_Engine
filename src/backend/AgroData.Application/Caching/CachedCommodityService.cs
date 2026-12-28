@@ -67,4 +67,40 @@ public sealed class CachedCommodityService : ICommodityService
             token => _inner.GetHistoryAsync(symbol, points, token),
             cancellationToken);
     }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The full series feeds analytics, whose routes cache their own answers;
+    /// caching here as well would duplicate state without a second reader.
+    /// </remarks>
+    public Task<IReadOnlyList<PricePointResponse>> GetSeriesAsync(
+        string symbol,
+        DateTime fromDate,
+        CancellationToken cancellationToken = default) =>
+        _inner.GetSeriesAsync(symbol, fromDate, cancellationToken);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Analytics answers are small and recomputed from an in-memory series in
+    /// microseconds; only the HTTP cache (same directives as history) sits in
+    /// front of them.
+    /// </remarks>
+    public Task<VolatilityResponse?> GetVolatilityAsync(
+        string symbol,
+        int days,
+        CancellationToken cancellationToken = default) =>
+        _inner.GetVolatilityAsync(symbol, days, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<SeasonalityResponse?> GetSeasonalityAsync(
+        string symbol,
+        CancellationToken cancellationToken = default) =>
+        _inner.GetSeasonalityAsync(symbol, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<CorrelationResponse?> GetCorrelationAsync(
+        string symbol,
+        int days,
+        CancellationToken cancellationToken = default) =>
+        _inner.GetCorrelationAsync(symbol, days, cancellationToken);
 }

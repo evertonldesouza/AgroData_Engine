@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from agrodata import __version__
 from agrodata.analytics import DEFAULT_WINDOW, analyze
+from agrodata.backfill import run_backfill
 from agrodata.collectors import build_collector
 from agrodata.config import Settings, get_settings
 from agrodata.db import (
@@ -66,6 +67,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="skip quotes identical to one stored within this window",
     )
 
+    backfill = subparsers.add_parser(
+        "backfill", help="fill the warehouse with the full CEPEA price series (manual)"
+    )
+    add_common(backfill)
+    backfill.add_argument(
+        "--symbols",
+        help="comma separated symbols (default: every commodity with a public series)",
+    )
+    backfill.add_argument("--dry-run", action="store_true", help="report without writing")
+
+    collect_fx = subparsers.add_parser(
+        "collect-fx", help="collect the PTAX USD/BRL closing quote (one per day)"
+    )
+    add_common(collect_fx)
+    collect_fx.add_argument("--dry-run", action="store_true", help="collect without writing")
+
     analytics = subparsers.add_parser("analyze", help="print moving average trends")
     add_common(analytics)
     analytics.add_argument("--window", type=int, default=DEFAULT_WINDOW)
@@ -82,6 +99,11 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(verify)
     verify.add_argument("--html", required=True, help="path to a saved indicator page")
     verify.add_argument("--symbol", required=True, help="symbol the page belongs to")
+    verify.add_argument(
+        "--series",
+        action="store_true",
+        help="the page is a price-series page (full history), not the daily indicator",
+    )
     subparsers.add_parser("version", help="print the engine version")
     return parser
 
@@ -119,6 +141,99 @@ def _collect(
             f"skipped   : {report.skipped}",
             f"errors    : {len(report.errors)}",
             f"duration  : {report.duration_ms} ms",
+            *(f"  ! {error}" for error in report.errors),
+        ]
+    )
+    _emit(report.as_dict(), as_json=args.json, text=text)
+    return 0 if report.ok else 1
+
+
+def _backfill(
+    args: argparse.Namespace, settings: Settings, session_factory: sessionmaker[Session]
+) -> int:
+    report = run_backfill(
+        settings,
+        session_factory,
+        symbols=_parse_symbols(args.symbols),
+        dry_run=args.dry_run,
+    )
+    text = "\n".join(
+        [
+            f"inserted  : {report.inserted}",
+            f"skipped   : {report.skipped}",
+            f"pending   : {len(report.samples) if args.dry_run else 'n/a'}",
+            f"errors    : {len(report.errors)}",
+            f"duration  : {report.duration_ms} ms",
+            *(f"  ! {error}" for error in report.errors),
+        ]
+    )
+    _emit(report.as_dict(), as_json=args.json, text=text)
+    return 0 if report.ok else 1
+
+
+def _collect_fx(
+    args: argparse.Namespace, settings: Settings, session_factory: sessionmaker[Session]
+) -> int:
+    """Store the PTAX USD/BRL closing quote — at most one row per day.
+
+    The day check runs *before* the write: a rerun of the same daily job must
+    not pollute the series with a second row carrying the same closing value.
+    """
+    from datetime import timedelta
+
+    from agrodata.collectors.ptax import PtaxCollector
+
+    collector = PtaxCollector()
+    sample = collector.collect("USD/BRL")
+    if sample is None:
+        _emit(
+            {"symbol": "USD/BRL", "errors": ["PTAX returned no closing quote"]},
+            as_json=args.json,
+            text="PTAX returned no closing quote — nothing written",
+        )
+        return 1
+
+    day_start = sample.timestamp.replace(hour=0, minute=0, second=0, microsecond=0)
+    with session_factory() as session:
+        stored_today = session.execute(
+            select(func.count())
+            .select_from(CommodityPrice)
+            .where(
+                CommodityPrice.symbol == sample.symbol,
+                CommodityPrice.timestamp >= day_start,
+                CommodityPrice.timestamp < day_start + timedelta(days=1),
+            )
+        ).scalar_one()
+    if stored_today:
+        payload = {
+            "symbol": sample.symbol,
+            "price": sample.price,
+            "timestamp": sample.timestamp.isoformat(),
+            "inserted": 0,
+            "skipped": 1,
+            "errors": [],
+            "dry_run": bool(args.dry_run),
+        }
+        _emit(
+            payload,
+            as_json=args.json,
+            text=f"USD/BRL closing quote for {day_start.date()} is already stored — skipped",
+        )
+        return 0
+
+    report = run_pipeline(
+        settings,
+        collector,
+        session_factory,
+        symbols=("USD/BRL",),
+        dry_run=args.dry_run,
+    )
+    text = "\n".join(
+        [
+            f"collector : {collector.name}",
+            f"inserted  : {report.inserted}",
+            f"skipped   : {report.skipped}",
+            f"errors    : {len(report.errors)}",
             *(f"  ! {error}" for error in report.errors),
         ]
     )
@@ -184,6 +299,9 @@ def _check(settings: Settings, *, as_json: bool) -> int:
 
 def _verify_source(args: argparse.Namespace) -> int:
     """Parse a saved page so a layout change can be checked without the network."""
+    if args.series:
+        return _verify_series(args)
+
     from agrodata.collectors.cepea import parse_file
 
     sample = parse_file(args.html, args.symbol)
@@ -211,6 +329,41 @@ def _verify_source(args: argparse.Namespace) -> int:
                 f"price     : {sample.price:.2f}",
                 f"timestamp : {sample.timestamp.isoformat()}",
                 f"source    : {sample.source}",
+            ]
+        ),
+    )
+    return 0
+
+
+def _verify_series(args: argparse.Namespace) -> int:
+    """Offline check of a saved price-series page (full history)."""
+    from agrodata.collectors.cepea_series import parse_file_series
+
+    samples = parse_file_series(args.html, args.symbol)
+    if not samples:
+        _emit(
+            {"symbol": args.symbol.upper(), "parsed": False, "samples": 0},
+            as_json=args.json,
+            text=f"could not parse {args.html} — the series layout probably changed",
+        )
+        return 1
+
+    payload = {
+        "symbol": samples[0].symbol,
+        "samples": len(samples),
+        "first": samples[0].timestamp.date().isoformat(),
+        "last": samples[-1].timestamp.date().isoformat(),
+        "parsed": True,
+    }
+    _emit(
+        payload,
+        as_json=args.json,
+        text="\n".join(
+            [
+                f"symbol    : {payload['symbol']}",
+                f"samples   : {payload['samples']}",
+                f"first     : {payload['first']}",
+                f"last      : {payload['last']}",
             ]
         ),
     )
@@ -250,6 +403,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "collect":
         return _collect(args, settings, session_factory)
+    if args.command == "backfill":
+        return _backfill(args, settings, session_factory)
+    if args.command == "collect-fx":
+        return _collect_fx(args, settings, session_factory)
     if args.command == "analyze":
         return _analyze(args, session_factory)
 

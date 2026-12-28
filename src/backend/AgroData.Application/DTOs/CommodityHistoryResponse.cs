@@ -2,7 +2,7 @@ namespace AgroData.Application.DTOs;
 
 /// <summary>A single point of the price history series.</summary>
 /// <param name="Timestamp">Capture time (UTC).</param>
-/// <param name="Price">Price in BRL per 60 kg bag.</param>
+/// <param name="Price">Price in the quotation unit of the symbol.</param>
 public sealed record PricePointResponse(DateTime Timestamp, double Price);
 
 /// <summary>Price history of a symbol, used by the market chart.</summary>
