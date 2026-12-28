@@ -37,15 +37,15 @@
 | --- | --- | --- | --- | --- |
 | SOJA | `soja.aspx` | Soja | `BRL / saca 60 kg` | 2 |
 | MILHO | `milho.aspx` | Milho | `BRL / saca 60 kg` | 2 |
-| CAFE | `cafe-arabica.aspx` | Café | `BRL / saca 60 kg` | 2 |
+| CAFE | `cafe.aspx` | Café | `BRL / saca 60 kg` | 2 |
 | ACUCAR | `acucar.aspx` | Açúcar | `BRL / saca 50 kg` | 2 |
 | BOI | `boi-gordo.aspx` | Boi Gordo | `BRL / arroba 15 kg` | 2 |
-| ALGODAO | `algodao-pluma.aspx` | Algodão | `BRL / libra` | 2 |
+| ALGODAO | `algodao.aspx` | Algodão | `BRL / libra` | 2 |
 | TRIGO | `trigo.aspx` | Trigo | `BRL / tonelada` | 2 |
-| LARANJA | `laranja.aspx` | Laranja | `BRL / caixa 40 kg` | 2 |
-| ETANOL | `etanol.aspx` | Etanol | `BRL / litro` | 3 |
+| LARANJA | `citros.aspx` | Laranja | `BRL / caixa 40,8 kg` | 2 |
+| ETANOL | `etanol.aspx` (semanal) | Etanol | `BRL / litro` | 4 |
 
-As 7 URLs novas usam os slugs documentados pelo CEPEA; **a prova real é o dry-run do Task 8** (os runners do GitHub alcançam o site, o sandbox não). Slugs alternativos conhecidos, caso um retorne 404/sem tabela: `algodao.aspx`, `cafe.aspx`, `laranja-perera.aspx` (validar contra a página antes de trocar).
+Verificado contra as páginas reais durante a Task 8 (dry-run no Actions com os 9 símbolos, todos coletados): os slugs iniciais do plano (`cafe-arabica.aspx`, `algodao-pluma.aspx`, `laranja.aspx`) não existiam — o menu do CEPEA aponta `cafe.aspx`, `algodao.aspx` e `citros.aspx`. O indicador de etanol é **semanal** (data publicada como intervalo, ex. `21 - 23/12/2026`): o parser usa a data final do intervalo. Unidades/decimais corrigidos pela página real: laranja é caixa de **40,8 kg** e etanol cotado com **4 decimais**.
 
 Preços sintéticos das fixtures novas (data `22/10/2026`, mesma estrutura de `cepea_soja.html`): CAFE `678,50`; ACUCAR `71,25`; BOI `342,10`; ALGODAO `158,34`; TRIGO `1.245,00`; LARANJA `288,75`; ETANOL `2,851`.
 

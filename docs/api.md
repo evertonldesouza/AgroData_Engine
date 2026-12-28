@@ -24,7 +24,7 @@ Snapshot mais recente de cada commodity, ordenado por símbolo.
     "deltaPercent": 1.65,
     "trend": "up",
     "timestamp": "2026-10-22T14:02:00Z",
-    "source": "Simulated Market Data",
+    "source": "ESALQ/CEPEA",
     "history": [130.1, 132.4, 134.21, 136.42]
   }
 ]
@@ -40,6 +40,25 @@ Snapshot mais recente de cada commodity, ordenado por símbolo.
 | `history` | number[] | até 24 preços, do mais antigo ao mais recente |
 
 Retorna `[]` (200) quando o warehouse está vazio.
+
+## `GET /api/commodities/meta`
+
+Catálogo de metadados de exibição das 9 commodities acompanhadas (fonte
+CEPEA/ESALQ): nome legível, unidade de cotação e casas decimais. Dado
+estático — muda só com release — cacheado por 1 dia
+(`Cache-Control: public, max-age=86400`).
+
+```json
+[
+  { "symbol": "BOI", "displayName": "Boi Gordo", "unit": "BRL / arroba 15 kg", "decimals": 2 },
+  { "symbol": "ETANOL", "displayName": "Etanol", "unit": "BRL / litro", "decimals": 4 }
+]
+```
+
+Ordenado por símbolo. É a fonte da verdade dos metadados; o dashboard mantém
+uma cópia offline equivalente para renderizar antes (ou sem) esta resposta.
+
+## `GET /api/commodities/history`
 
 ## `GET /api/commodities/history`
 
@@ -123,6 +142,25 @@ padrão **1,5%**). Ordenados por severidade e, dentro dela, pela magnitude da va
 Os alertas são calculados sob demanda a partir do snapshot (sem tabela nova): a regra é
 "quanto a última cotação andou", que o próprio snapshot já responde.
 Resposta cacheável por 15 s (`Cache-Control: public, max-age=15`).
+
+**Limite por commodity:** a seção `Alerts:SymbolThresholds` do
+`appsettings.json` aceita overrides de limiar por símbolo (chave = símbolo em
+maiúsculas, ex. `"BOI": 0.5`); símbolos fora do mapa usam o limite global.
+
+## `GET /api/alerts/history`
+
+Histórico de disparos de alerta, recalculado sobre o próprio histórico de
+cotações (não há tabela de eventos): cada par de cotações consecutivas que
+cruzou o limite vira um evento, com a mesma forma de `GET /api/alerts`.
+
+| Query | Tipo | Padrão | Limite |
+| --- | --- | --- | --- |
+| `days` | int | 7 | 1–90 (`days=0` retorna `400`) |
+
+- Ordenado do mais recente para o mais antigo, limitado a `Alerts:MaxAlerts`.
+- **Reflete os limiares vigentes**, não os vigentes na época do movimento —
+  o recálculo é sempre sobre as cotações cruas.
+- Cache igual ao dos alertas ativos (15 s).
 
 ## Cache HTTP e requisições condicionais
 

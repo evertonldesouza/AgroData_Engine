@@ -22,18 +22,26 @@ Uma plataforma enxuta que responde três perguntas em uma tela:
 | Analista de mercado | gráfico histórico, tabela de leituras | série confiável, exportável no futuro |
 | Avaliador técnico (recrutador/dev) | `/swagger`, README, código | arquitetura clara, testes, trade-offs documentados |
 
-## Escopo atual (v3)
+## Escopo atual (v3.3)
 
-- Ingestão horária de soja e milho (simulada, determinística).
-- API REST somente leitura com tendência e média móvel.
-- Dashboard com polling, gráfico histórico real e tabela de leituras.
+- Ingestão horária do **CEPEA/ESALQ real** com 9 commodities (soja, milho,
+  café, açúcar, boi gordo, algodão, trigo, laranja e etanol) — cadência
+  efetiva diária em dias úteis ([ADR 0010](./adr/0010-cepea-fonte-de-producao.md)).
+- API REST somente leitura com tendência, média móvel, metadados por
+  commodity (`/meta`) e histórico de disparos de alerta (`/alerts/history`).
+- Alertas de variação com limiar global e por commodity, painel de severidade
+  e exportação CSV por símbolo.
+- Dashboard com polling, gráfico histórico real, tabela de leituras e
+  unidades/decimais corretos por commodity.
 - CI/CD por domínio, Docker, deploy em Render + GitHub Pages.
 
 ## Fora de escopo (por ora)
 
 - Autenticação e escrita via API ([ADR 0004](./adr/0004-public-read-only-api.md)).
-- Fonte pública real de preços (CEPEA/CBOT) — contrato do coletor HTTP já preparado.
-- Alertas, notificações e exportação de relatórios.
+- Notificações push (e-mail/Telegram) — os alertas vivem no dashboard.
+- Camada analítica profunda (volatilidade, sazonalidade, correlação com
+  dólar/clima, CONAB) — direção B do desenho de expansão, própria fase futura.
+- Backfill de séries históricas longas.
 
 ## Métricas de sucesso
 
