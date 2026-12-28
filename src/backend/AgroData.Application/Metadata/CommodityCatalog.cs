@@ -29,4 +29,19 @@ public static class CommodityCatalog
         new("LARANJA", "Laranja", "BRL / caixa 40,8 kg", 2),
         new("ETANOL", "Etanol", "BRL / litro", 4),
     ];
+
+    /// <summary>
+    /// Symbols that are commodities. <c>USD/BRL</c> lives in the same warehouse
+    /// table but is an exchange rate (ADR 0011): it is readable through the
+    /// history endpoints and analytics, yet never a commodity snapshot.
+    /// </summary>
+    public static IReadOnlyList<string> Symbols { get; } =
+        All.Select(meta => meta.Symbol).ToList();
+
+    private static readonly HashSet<string> TrackedSymbols =
+        new(All.Select(meta => meta.Symbol), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>True when <paramref name="symbol"/> is a tracked commodity.</summary>
+    public static bool IsTracked(string symbol) =>
+        !string.IsNullOrWhiteSpace(symbol) && TrackedSymbols.Contains(symbol);
 }

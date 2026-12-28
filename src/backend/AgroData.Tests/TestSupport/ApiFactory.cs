@@ -51,7 +51,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             Quote("SOJA", 140.0, start.AddHours(2)),
             Quote("MILHO", 60.0, start),
             Quote("MILHO", 58.0, start.AddHours(1)),
-            Quote("MILHO", 57.0, start.AddHours(2)));
+            Quote("MILHO", 57.0, start.AddHours(2)),
+            // ADR 0011: USD/BRL is stored in the same table, but is an exchange
+            // rate — never a commodity snapshot or an alert. Its last move
+            // (+2.8%) WOULD alert if the catalog filter regressed.
+            Quote("USD/BRL", 5.30, start),
+            Quote("USD/BRL", 5.32, start.AddHours(1)),
+            Quote("USD/BRL", 5.60, start.AddHours(2)));
 
         context.SaveChanges();
         _seeded = true;

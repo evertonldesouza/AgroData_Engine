@@ -199,4 +199,65 @@ public sealed class CommodityServiceTests
         Assert.Equal(130.0, history.MovingAverage);
         Assert.True(history.Points[0].Timestamp < history.Points[^1].Timestamp);
     }
+
+    [Fact]
+    public async Task GetLatestPricesAsync_hides_symbols_outside_the_commodity_catalog()
+    {
+        var now = DateTime.UtcNow;
+        var quotes = QuoteBuilder.Create()
+            .Series("SOJA", 135.0, 140.0)
+            .With("USD/BRL", 5.30, now.AddHours(-1))
+            .With("USD/BRL", 5.60, now)
+            .Build();
+
+        _repository
+            .Setup(repository => repository.GetRecentAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(quotes);
+
+        var result = await _service.GetLatestPricesAsync();
+
+        // ADR 0011: the exchange rate stays readable through history/analytics,
+        // but a currency is never presented as a commodity snapshot.
+        var snapshot = Assert.Single(result);
+        Assert.Equal("SOJA", snapshot.Symbol);
+    }
+
+    [Fact]
+    public async Task GetSeriesAsync_returns_the_uncapped_chronological_series()
+    {
+        var start = DateTime.UtcNow.AddDays(-600);
+        var rows = Enumerable
+            .Range(0, 600)
+            .Select(index => new Commodity
+            {
+                Id = index + 1,
+                Symbol = "ETANOL",
+                Price = index == 300 ? 2.987654 : 3.0,
+                Timestamp = start.AddDays(index),
+                Source = "CEPEA/ESALQ",
+            })
+            .ToList();
+
+        _repository
+            .Setup(repository => repository.GetSeriesAsync(
+                "ETANOL",
+                It.IsAny<DateTime>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(rows);
+
+        var series = await _service.GetSeriesAsync(" etanol ", start);
+
+        Assert.Equal(600, series.Count);
+        Assert.Equal(rows[0].Timestamp, series[0].Timestamp);
+        Assert.Equal(rows[^1].Timestamp, series[^1].Timestamp);
+        // Source precision survives: analytics never see rounded prices.
+        Assert.Equal(2.987654, series[300].Price);
+    }
+
+    [Fact]
+    public async Task GetSeriesAsync_returns_empty_for_a_blank_symbol()
+    {
+        Assert.Empty(await _service.GetSeriesAsync("   ", DateTime.UtcNow));
+        _repository.VerifyNoOtherCalls();
+    }
 }

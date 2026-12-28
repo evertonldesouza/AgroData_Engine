@@ -97,4 +97,26 @@ public sealed class CommodityRepository : ICommodityRepository
             .Commodities.AsNoTracking()
             .FirstOrDefaultAsync(commodity => commodity.Id == id, cancellationToken)
             .ConfigureAwait(false);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Commodity>> GetSeriesAsync(
+        string symbol,
+        DateTime fromDate,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(symbol))
+        {
+            throw new ArgumentException("Symbol is required.", nameof(symbol));
+        }
+
+        var normalized = symbol.Trim().ToUpperInvariant();
+
+        return await _context
+            .Commodities.AsNoTracking()
+            .Where(commodity => commodity.Symbol == normalized && commodity.Timestamp >= fromDate)
+            .OrderBy(commodity => commodity.Timestamp)
+            .ThenBy(commodity => commodity.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
 }

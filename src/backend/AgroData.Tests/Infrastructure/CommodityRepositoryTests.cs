@@ -138,6 +138,46 @@ public sealed class CommodityRepositoryTests : IDisposable
         });
     }
 
+    [Fact]
+    public async Task GetSeriesAsync_returns_every_quote_beyond_the_history_cap()
+    {
+        var start = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        _database.Context.Commodities.AddRange(
+            Enumerable
+                .Range(0, 605)
+                .Select(index => Quote("SOJA", 100.0 + index, start.AddDays(index)))
+                .ToArray());
+        await _database.Context.SaveChangesAsync();
+
+        var repository = new CommodityRepository(_database.Context);
+        var series = await repository.GetSeriesAsync("SOJA", start);
+
+        // GetHistoryAsync clamps at 500; the analytics need the whole backfill.
+        Assert.Equal(605, series.Count);
+        Assert.Equal(start, series[0].Timestamp);
+        Assert.Equal(start.AddDays(604), series[^1].Timestamp);
+        Assert.Equal(
+            series,
+            series.OrderBy(quote => quote.Timestamp).ThenBy(quote => quote.Id).ToList());
+    }
+
+    [Fact]
+    public async Task GetSeriesAsync_respects_the_start_date_and_normalizes_the_symbol()
+    {
+        var start = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        _database.Context.Commodities.AddRange(
+            Quote("SOJA", 100.0, start),
+            Quote("SOJA", 110.0, start.AddDays(1)),
+            Quote("SOJA", 120.0, start.AddDays(2)),
+            Quote("MILHO", 50.0, start.AddDays(2)));
+        await _database.Context.SaveChangesAsync();
+
+        var repository = new CommodityRepository(_database.Context);
+        var series = await repository.GetSeriesAsync(" soja ", start.AddDays(1));
+
+        Assert.Equal(new[] { 110.0, 120.0 }, series.Select(quote => quote.Price));
+    }
+
     private static Commodity Quote(string symbol, double price, DateTime timestamp) => new()
     {
         Symbol = symbol,

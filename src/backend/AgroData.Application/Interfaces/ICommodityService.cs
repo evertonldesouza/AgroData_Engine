@@ -20,4 +20,15 @@ public interface ICommodityService
         string symbol,
         int points,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns the uncapped, chronological price series of
+    /// <paramref name="symbol"/> from <paramref name="fromDate"/> (inclusive),
+    /// or an empty list for a blank symbol. Prices keep the source precision
+    /// (analytics must not work on rounded values).
+    /// </summary>
+    Task<IReadOnlyList<PricePointResponse>> GetSeriesAsync(
+        string symbol,
+        DateTime fromDate,
+        CancellationToken cancellationToken = default);
 }

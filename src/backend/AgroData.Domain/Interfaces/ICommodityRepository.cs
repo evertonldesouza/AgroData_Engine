@@ -36,4 +36,17 @@ public interface ICommodityRepository
     /// <param name="id">Surrogate key.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<Commodity?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns every quote of <paramref name="symbol"/> captured on or after
+    /// <paramref name="fromDate"/> (inclusive), oldest first.
+    /// </summary>
+    /// <remarks>
+    /// Unlike <see cref="GetHistoryAsync"/> the series is not capped: the
+    /// analytics read the whole backfilled history.
+    /// </remarks>
+    Task<IReadOnlyList<Commodity>> GetSeriesAsync(
+        string symbol,
+        DateTime fromDate,
+        CancellationToken cancellationToken = default);
 }
