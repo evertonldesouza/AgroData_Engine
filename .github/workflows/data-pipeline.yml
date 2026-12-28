@@ -64,12 +64,14 @@ jobs:
       - name: Run pipeline
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DATA_SOURCE: simulated
+          # Real CEPEA/ESALQ quotes. The simulated source remains available as
+          # an explicit override for development (DATA_SOURCE=simulated).
+          DATA_SOURCE: cepea
           LOG_JSON: 'true'
           LOG_LEVEL: INFO
         run: >
           agrodata collect
-          --dedupe-window 1800
+          --dedupe-window 86400
           --json
           ${{ inputs.symbols && format('--symbols {0}', inputs.symbols) || '' }}
           ${{ inputs.dry_run && '--dry-run' || '' }}
