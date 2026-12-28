@@ -1,13 +1,14 @@
 <!--
-  Synthetic fixture for the CEPEA/ESALQ indicator parser.
+  Synthetic fixture for the CEPEA/ESALQ indicator parser (etanol).
+
+  The etanol indicator is WEEKLY: the first column holds a date range
+  ("19 - 22/10/2026") instead of a single date, mirroring the real page. The
+  parser must anchor on the full dd/mm/yyyy inside the cell — the range's END
+  date is the quote's timestamp.
 
   It is NOT a copy of the live page: it mirrors only the table structure the
-  parser depends on (a date in the first column, the indicator value in the
-  second) plus markup that must be ignored (headers, nested tags, thousands
-  separators, a dash in place of a missing value).
-
-  Replace it with a real page whenever one is available; the parser tests then
-  become a regression guard against layout changes.
+  parser depends on, plus markup that must be ignored (headers, a dash in
+  place of a missing value, the US$ column after the R$ one).
 -->
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -19,29 +20,33 @@
     <table class="indicador" summary="Indicador do etanol">
       <thead>
         <tr>
-          <th>Data</th>
-          <th>&Agrave; vista R$</th>
-          <th>Varia&ccedil;&atilde;o dia</th>
+          <th></th>
+          <th>R$/litro</th>
+          <th>US$/litro</th>
+          <th>Var./semana</th>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td>22/10/2026</td>
-          <td><strong>2,851</strong></td>
-          <td>-0,80%</td>
+          <td>19 - 22/10/2026</td>
+          <td><strong>3,1175</strong></td>
+          <td>0,5513</td>
+          <td>1,81%</td>
         </tr>
         <tr>
-          <td>21/10/2026</td>
-          <td>137,52</td>
-          <td>-0,40%</td>
+          <td>12 - 16/10/2026</td>
+          <td>3,1045</td>
+          <td>0,5317</td>
+          <td>1,96%</td>
         </tr>
         <tr>
-          <td>20/10/2026</td>
-          <td>2,847</td>
-          <td>0,12%</td>
+          <td>05 - 09/10/2026</td>
+          <td>1,3800</td>
+          <td>0,5278</td>
+          <td>2,87%</td>
         </tr>
         <tr>
-          <td>19/10/2026</td>
+          <td>&mdash;</td>
           <td>&mdash;</td>
           <td>&mdash;</td>
         </tr>

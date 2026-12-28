@@ -24,7 +24,7 @@ public static class CommodityCatalog
         new("BOI", "Boi Gordo", "BRL / arroba 15 kg", 2),
         new("ALGODAO", "Algodão", "BRL / libra", 2),
         new("TRIGO", "Trigo", "BRL / tonelada", 2),
-        new("LARANJA", "Laranja", "BRL / caixa 40 kg", 2),
-        new("ETANOL", "Etanol", "BRL / litro", 3),
+        new("LARANJA", "Laranja", "BRL / caixa 40,8 kg", 2),
+        new("ETANOL", "Etanol", "BRL / litro", 4),
     ];
 }

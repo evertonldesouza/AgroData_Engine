@@ -89,7 +89,7 @@ NEW_COMMODITIES: list[tuple[str, str, float]] = [
     ("ALGODAO", "cepea_algodao.html", 158.34),
     ("TRIGO", "cepea_trigo.html", 1245.00),
     ("LARANJA", "cepea_laranja.html", 288.75),
-    ("ETANOL", "cepea_etanol.html", 2.851),
+    ("ETANOL", "cepea_etanol.html", 3.1175),
 ]
 
 
@@ -106,6 +106,21 @@ def test_parse_page_reads_each_new_commodity(
     assert sample.price == pytest.approx(expected_price)
     assert sample.timestamp == datetime(2026, 10, 22, tzinfo=UTC)
     assert sample.source == "ESALQ/CEPEA"
+
+
+def test_parse_page_reads_weekly_range_dates_by_their_end() -> None:
+    # The etanol indicator publishes weekly ranges ("19 - 22/10/2026"); the
+    # quote's timestamp is the range's END date.
+    html = (
+        "<table><tr><td>19 - 22/10/2026</td><td>3,1175</td></tr>"
+        "<tr><td>12 - 16/10/2026</td><td>3,1045</td></tr></table>"
+    )
+
+    sample = parse_page(html, "ETANOL")
+
+    assert sample is not None
+    assert sample.timestamp == datetime(2026, 10, 22, tzinfo=UTC)
+    assert sample.price == pytest.approx(3.1175)
 
 
 def test_parse_file_reads_a_saved_page() -> None:

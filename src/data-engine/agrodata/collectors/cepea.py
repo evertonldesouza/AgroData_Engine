@@ -36,6 +36,9 @@ _PT_BR_NUMBER = re.compile(r"^\d{1,3}(?:\.\d{3})*(?:,\d+)?$|^\d+(?:,\d+)?$")
 _ROW = re.compile(r"<tr[^>]*>(.*?)</tr>", re.IGNORECASE | re.DOTALL)
 _CELL = re.compile(r"<t[dh][^>]*>(.*?)</t[dh]>", re.IGNORECASE | re.DOTALL)
 _TAGS = re.compile(r"<[^>]+>")
+#: Single dates ("22/10/2026") and weekly ranges ("21 - 23/12/2026", the
+#: etanol indicator) both work with ``search``: it anchors on the complete
+#: dd/mm/yyyy inside the cell, which for a range is the *end* date.
 _DATE = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
 
 #: Column index of the indicator value on the CEPEA table (date, value, ...).
@@ -88,7 +91,7 @@ def parse_page(html: str, symbol: str) -> PriceSample | None:
         if len(row) <= _VALUE_COLUMN:
             continue
 
-        match = _DATE.match(row[0])
+        match = _DATE.search(row[0])
         price = parse_number(row[_VALUE_COLUMN])
         if not match or price is None or price <= 0:
             continue

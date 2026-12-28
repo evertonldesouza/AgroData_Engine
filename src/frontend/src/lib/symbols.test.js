@@ -20,8 +20,8 @@ describe('symbolMeta', () => {
       BOI: ['Boi Gordo', 'BRL / arroba 15 kg', 2],
       ALGODAO: ['Algodão', 'BRL / libra', 2],
       TRIGO: ['Trigo', 'BRL / tonelada', 2],
-      LARANJA: ['Laranja', 'BRL / caixa 40 kg', 2],
-      ETANOL: ['Etanol', 'BRL / litro', 3],
+      LARANJA: ['Laranja', 'BRL / caixa 40,8 kg', 2],
+      ETANOL: ['Etanol', 'BRL / litro', 4],
     }
     for (const [symbol, [label, unit, decimals]] of Object.entries(expected)) {
       expect(symbolMeta(symbol)).toMatchObject({ label, unit, decimals })

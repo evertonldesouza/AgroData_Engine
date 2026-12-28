@@ -30,12 +30,12 @@ DEFAULT_SYMBOLS: tuple[str, ...] = (
 CEPEA_URLS: dict[str, str] = {
     "SOJA": "https://www.cepea.esalq.usp.br/br/indicador/soja.aspx",
     "MILHO": "https://www.cepea.esalq.usp.br/br/indicador/milho.aspx",
-    "CAFE": "https://www.cepea.esalq.usp.br/br/indicador/cafe-arabica.aspx",
+    "CAFE": "https://www.cepea.esalq.usp.br/br/indicador/cafe.aspx",
     "ACUCAR": "https://www.cepea.esalq.usp.br/br/indicador/acucar.aspx",
     "BOI": "https://www.cepea.esalq.usp.br/br/indicador/boi-gordo.aspx",
-    "ALGODAO": "https://www.cepea.esalq.usp.br/br/indicador/algodao-pluma.aspx",
+    "ALGODAO": "https://www.cepea.esalq.usp.br/br/indicador/algodao.aspx",
     "TRIGO": "https://www.cepea.esalq.usp.br/br/indicador/trigo.aspx",
-    "LARANJA": "https://www.cepea.esalq.usp.br/br/indicador/laranja.aspx",
+    "LARANJA": "https://www.cepea.esalq.usp.br/br/indicador/citros.aspx",
     "ETANOL": "https://www.cepea.esalq.usp.br/br/indicador/etanol.aspx",
 }
 

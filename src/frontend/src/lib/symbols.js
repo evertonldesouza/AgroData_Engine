@@ -24,8 +24,8 @@ const KNOWN = {
   BOI: { label: 'Boi Gordo', unit: 'BRL / arroba 15 kg', decimals: 2, ...PALETTE[4] },
   ALGODAO: { label: 'Algodão', unit: 'BRL / libra', decimals: 2, ...PALETTE[5] },
   TRIGO: { label: 'Trigo', unit: 'BRL / tonelada', decimals: 2, ...PALETTE[6] },
-  LARANJA: { label: 'Laranja', unit: 'BRL / caixa 40 kg', decimals: 2, ...PALETTE[7] },
-  ETANOL: { label: 'Etanol', unit: 'BRL / litro', decimals: 3, ...PALETTE[8] },
+  LARANJA: { label: 'Laranja', unit: 'BRL / caixa 40,8 kg', decimals: 2, ...PALETTE[7] },
+  ETANOL: { label: 'Etanol', unit: 'BRL / litro', decimals: 4, ...PALETTE[8] },
 }
 
 const hash = (value) =>
