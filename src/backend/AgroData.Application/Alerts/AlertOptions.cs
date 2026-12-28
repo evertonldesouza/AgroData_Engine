@@ -22,6 +22,13 @@ public sealed class AlertOptions
     [Range(0.1, 100)]
     public double SeverePercent { get; init; } = 3.0;
 
+    /// <summary>
+    /// Per-symbol threshold overrides (absolute percent). Keys are uppercase
+    /// symbols (e.g. <c>BOI</c>); a symbol missing from the map falls back to
+    /// <see cref="ThresholdPercent"/>.
+    /// </summary>
+    public Dictionary<string, double> SymbolThresholds { get; init; } = [];
+
     /// <summary>How many alerts the endpoint may return at once.</summary>
     [Range(1, 50)]
     public int MaxAlerts { get; init; } = 10;

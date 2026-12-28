@@ -13,12 +13,39 @@ from typing import Annotated, Literal
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-DEFAULT_SYMBOLS: tuple[str, ...] = ("SOJA", "MILHO")
+#: Commodities published by CEPEA/ESALQ and tracked by default.
+DEFAULT_SYMBOLS: tuple[str, ...] = (
+    "SOJA",
+    "MILHO",
+    "CAFE",
+    "ACUCAR",
+    "BOI",
+    "ALGODAO",
+    "TRIGO",
+    "LARANJA",
+    "ETANOL",
+)
 
 #: Public ESALQ/CEPEA indicator pages, one per commodity.
 CEPEA_URLS: dict[str, str] = {
     "SOJA": "https://www.cepea.esalq.usp.br/br/indicador/soja.aspx",
     "MILHO": "https://www.cepea.esalq.usp.br/br/indicador/milho.aspx",
+    "CAFE": "https://www.cepea.esalq.usp.br/br/indicador/cafe.aspx",
+    "ACUCAR": "https://www.cepea.esalq.usp.br/br/indicador/acucar.aspx",
+    "BOI": "https://www.cepea.esalq.usp.br/br/indicador/boi-gordo.aspx",
+    "ALGODAO": "https://www.cepea.esalq.usp.br/br/indicador/algodao.aspx",
+    "TRIGO": "https://www.cepea.esalq.usp.br/br/indicador/trigo.aspx",
+    "LARANJA": "https://www.cepea.esalq.usp.br/br/indicador/citros.aspx",
+    "ETANOL": "https://www.cepea.esalq.usp.br/br/indicador/etanol.aspx",
+}
+
+#: Honest labelling: each collector writes its own origin unless SOURCE_LABEL
+#: overrides it explicitly. Prevents a real CEPEA quote from being stored as
+#: "Simulated Market Data" (and vice versa).
+DEFAULT_SOURCE_LABELS: dict[str, str] = {
+    "simulated": "Simulated Market Data",
+    "http": "AgroData API",
+    "cepea": "ESALQ/CEPEA",
 }
 
 
@@ -38,8 +65,12 @@ class Settings(BaseSettings):
         examples=["postgresql://user:pass@host:5432/agrodata"],
     )
     data_source: Literal["simulated", "http", "cepea"] = Field(
-        default="simulated",
-        description="Which collector implementation to use.",
+        default="cepea",
+        description=(
+            "Which collector implementation to use. Production runs the real "
+            "CEPEA collector; the simulated source is an explicit override for "
+            "development and tests."
+        ),
     )
     commodity_api_url: str | None = Field(
         default=None,
@@ -57,9 +88,12 @@ class Settings(BaseSettings):
         default=DEFAULT_SYMBOLS,
         description="Symbols to ingest. Accepts a comma separated env var.",
     )
-    source_label: str = Field(
-        default="Simulated Market Data",
-        description="Value written to the Source column.",
+    source_label: str | None = Field(
+        default=None,
+        description=(
+            "Value written to the Source column. When unset, the collector's "
+            "own default label is used (see DEFAULT_SOURCE_LABELS)."
+        ),
         max_length=120,
     )
     http_timeout_seconds: float = Field(default=8.0, gt=0, le=60)

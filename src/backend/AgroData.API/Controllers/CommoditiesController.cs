@@ -5,6 +5,7 @@ using AgroData.API.Http;
 using AgroData.Application.Caching;
 using AgroData.Application.DTOs;
 using AgroData.Application.Interfaces;
+using AgroData.Application.Metadata;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
@@ -68,6 +69,27 @@ public sealed class CommoditiesController : ControllerBase
         return ConditionalGet.IsNotModified(HttpContext, entityTag, lastModified, maxAge)
             ? StatusCode(StatusCodes.Status304NotModified)
             : Ok(snapshots);
+    }
+
+    /// <summary>Returns the display metadata of every tracked commodity.</summary>
+    /// <remarks>
+    /// Static catalog data (display name, quotation unit, decimal places) that
+    /// changes only with a release, so it is cached for a day. The dashboard
+    /// keeps an offline fallback with the same values; this endpoint is the
+    /// source of truth.
+    /// </remarks>
+    /// <response code="200">One metadata record per commodity, ordered by symbol.</response>
+    /// <response code="429">Too many requests.</response>
+    [HttpGet("meta")]
+    [ProducesResponseType<IReadOnlyList<CommodityMetaResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    public IActionResult GetMeta()
+    {
+        Response.Headers.CacheControl = "public, max-age=86400";
+        return Ok(
+            CommodityCatalog.All
+                .OrderBy(meta => meta.Symbol, StringComparer.Ordinal)
+                .ToList());
     }
 
     /// <summary>Returns the price history of a single commodity.</summary>

@@ -81,6 +81,48 @@ def test_parse_page_ignores_impossible_dates() -> None:
     assert parse_page(html, "SOJA") is None
 
 
+#: One synthetic fixture per new commodity, with the price the fixture pins.
+NEW_COMMODITIES: list[tuple[str, str, float]] = [
+    ("CAFE", "cepea_cafe.html", 678.50),
+    ("ACUCAR", "cepea_acucar.html", 71.25),
+    ("BOI", "cepea_boi.html", 342.10),
+    ("ALGODAO", "cepea_algodao.html", 158.34),
+    ("TRIGO", "cepea_trigo.html", 1245.00),
+    ("LARANJA", "cepea_laranja.html", 288.75),
+    ("ETANOL", "cepea_etanol.html", 3.1175),
+]
+
+
+@pytest.mark.parametrize(("symbol", "fixture_name", "expected_price"), NEW_COMMODITIES)
+def test_parse_page_reads_each_new_commodity(
+    symbol: str, fixture_name: str, expected_price: float
+) -> None:
+    html = (FIXTURE.parent / fixture_name).read_text(encoding="utf-8")
+
+    sample = parse_page(html, symbol)
+
+    assert sample is not None
+    assert sample.symbol == symbol
+    assert sample.price == pytest.approx(expected_price)
+    assert sample.timestamp == datetime(2026, 10, 22, tzinfo=UTC)
+    assert sample.source == "ESALQ/CEPEA"
+
+
+def test_parse_page_reads_weekly_range_dates_by_their_end() -> None:
+    # The etanol indicator publishes weekly ranges ("19 - 22/10/2026"); the
+    # quote's timestamp is the range's END date.
+    html = (
+        "<table><tr><td>19 - 22/10/2026</td><td>3,1175</td></tr>"
+        "<tr><td>12 - 16/10/2026</td><td>3,1045</td></tr></table>"
+    )
+
+    sample = parse_page(html, "ETANOL")
+
+    assert sample is not None
+    assert sample.timestamp == datetime(2026, 10, 22, tzinfo=UTC)
+    assert sample.price == pytest.approx(3.1175)
+
+
 def test_parse_file_reads_a_saved_page() -> None:
     sample = parse_file(str(FIXTURE), "SOJA")
 
@@ -181,15 +223,15 @@ def test_factory_builds_the_cepea_collector() -> None:
 
 def test_cepea_source_requires_a_url_for_every_symbol() -> None:
     with pytest.raises(ValidationError, match="CEPEA_URL_TEMPLATE"):
-        Settings(data_source="cepea", database_url="sqlite://", symbols=("CAFE",))
+        Settings(data_source="cepea", database_url="sqlite://", symbols=("ARROZ",))
 
 
 def test_cepea_source_accepts_unknown_symbols_with_a_template() -> None:
     settings = Settings(
         data_source="cepea",
         database_url="sqlite://",
-        symbols=("CAFE",),
+        symbols=("ARROZ",),
         cepea_url_template="https://example.test/{symbol}.aspx",
     )
 
-    assert settings.symbols == ("CAFE",)
+    assert settings.symbols == ("ARROZ",)

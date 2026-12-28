@@ -22,6 +22,11 @@ describe('formatCurrency', () => {
     expect(formatCurrency(Number.NaN)).toBe('—')
     expect(formatCurrency(null)).toBe('—')
   })
+
+  it('respects the decimal places of each commodity', () => {
+    expect(plain(formatCurrency(2.851, 3))).toBe('R$ 2,851')
+    expect(plain(formatCurrency(2.851))).toBe('R$ 2,85')
+  })
 })
 
 describe('formatSignedCurrency', () => {

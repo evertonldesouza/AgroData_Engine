@@ -3,6 +3,41 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [3.3.0] — 2026-12-27
+
+Dados reais: o AgroData deixa de ser demo — CEPEA/ESALQ em produção, 9 commodities, alertas por commodity e histórico de disparos.
+
+### Adicionado
+
+- **Fonte de produção real**: ingestão horária coletando do CEPEA/ESALQ
+  (`DATA_SOURCE=cepea`); simulado vira override explícito de dev/teste.
+  Cada coletor grava seu rótulo próprio (`ESALQ/CEPEA` etc.) — cotação real
+  nunca é armazenada como simulada.
+- **9 commodities**: soja, milho, café, açúcar, boi gordo, algodão, trigo,
+  laranja (citros) e etanol — slugs verificados contra as páginas reais e
+  fixture de parser por commodity; etanol semanal aceito pelo parser (faixa
+  de datas, usa a data final).
+- **`GET /api/commodities/meta`**: catálogo de metadados (nome, unidade e
+  casas decimais por commodity) com cache de 1 dia; o dashboard usa os
+  valores com fallback offline espelhado.
+- **Limiares de alerta por commodity**: `Alerts:SymbolThresholds` no
+  `appsettings.json` (ex.: `"BOI": 0.5`), com o limiar global como padrão.
+- **`GET /api/alerts/history?days=N`**: histórico de disparos recalculado
+  sobre o histórico de cotações (1–90 dias, mais recente primeiro) —
+  "o que disparou esta semana?" sem tabela nova.
+- **Painel do dashboard**: seção "Disparos recentes" e unidades/decimais
+  corretos por commodity (caixa de 40,8 kg da laranja, 4 decimais do etanol).
+- **Ingestão**: deduplicação diária (janela de 24 h) e erros de coleta
+  publicados como annotations do check do Actions.
+- [ADR 0010](docs/adr/0010-cepea-fonte-de-producao.md): a decisão completa.
+
+### Notas
+
+- Cadência efetiva: **diária em dias úteis** (o indicador do CEPEA muda uma
+  vez por dia; a ingestão horária continua e as execuções extras viram no-op).
+- Dados CEPEA sob [CC BY-NC 4.0](https://cepea.esalq.usp.br/br/licenca-de-uso-de-dados.aspx)
+  (uso não comercial com atribuição).
+
 ## [3.2.4] — 2026-11-23
 
 Metodologia [Superpowers](https://github.com/obra/superpowers) versionada no projeto.

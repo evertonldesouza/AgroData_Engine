@@ -1,6 +1,6 @@
 import { AlertTriangle, BellRing, TrendingDown, TrendingUp } from 'lucide-react'
 import { SEVERITY_STYLES, alertBadgeLabel, groupBySeverity } from '../lib/alerts'
-import { formatCurrency, formatPercent } from '../lib/format'
+import { formatCurrency, formatDateTime, formatPercent } from '../lib/format'
 import { symbolMeta } from '../lib/symbols'
 
 const SEVERITY_ICONS = {
@@ -10,12 +10,18 @@ const SEVERITY_ICONS = {
 }
 
 /**
- * Price movements that crossed the alert threshold, grouped by severity.
+ * Price movements that crossed the alert threshold, grouped by severity, plus
+ * the recent firing history.
  *
  * This is the feature the dashboard was missing: the chart shows *what*
  * happened, the panel says *what deserves attention*.
  */
-export default function AlertPanel({ alerts = [], status = 'ready' }) {
+export default function AlertPanel({
+  alerts = [],
+  status = 'ready',
+  history = [],
+  historyStatus = 'ready',
+}) {
   const groups = groupBySeverity(alerts)
   const isEmpty = alerts.length === 0
 
@@ -86,6 +92,37 @@ export default function AlertPanel({ alerts = [], status = 'ready' }) {
           )}
         </ul>
       )}
+
+      <div className="mt-6 border-t border-white/5 pt-5">
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+            Disparos recentes
+          </h3>
+          <span className="rounded-md border border-white/5 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-zinc-500">
+            {history.length} em 7 dias
+          </span>
+        </div>
+
+        {history.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-white/10 px-4 py-4 text-center font-mono text-[11px] uppercase tracking-widest text-zinc-600">
+            {historyStatus === 'loading' ? 'verificando disparos…' : 'Nenhum disparo nos últimos 7 dias.'}
+          </p>
+        ) : (
+          <ul className="space-y-1.5" aria-live="polite">
+            {history.map((event) => (
+              <li
+                key={`${event.symbol}-${event.timestamp ?? event.changePercent}`}
+                className="rounded-lg border border-white/5 bg-zinc-950/40 px-3 py-2"
+              >
+                <p className="truncate text-[11px] text-zinc-300">{event.message}</p>
+                <p className="mt-0.5 font-mono text-[9px] uppercase tracking-wider text-zinc-600">
+                  {symbolMeta(event.symbol).label} · {formatDateTime(event.timestamp)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   )
 }

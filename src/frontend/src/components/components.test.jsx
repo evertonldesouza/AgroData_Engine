@@ -139,6 +139,36 @@ describe('alerts', () => {
     expect(renderToStaticMarkup(<AlertPanel alerts={[]} status="loading" />)).toContain('verificando')
   })
 
+  it('lists recent alert events with their message', () => {
+    const html = renderToStaticMarkup(
+      <AlertPanel
+        alerts={[]}
+        history={[
+          {
+            symbol: 'SOJA',
+            kind: 'up',
+            severity: 'critical',
+            price: 140,
+            referencePrice: 135,
+            changePercent: 3.7,
+            timestamp: '2026-10-22T10:00:00Z',
+            message: 'SOJA subiu 3.70% (135.00 → 140.00).',
+          },
+        ]}
+      />,
+    )
+
+    expect(html).toContain('Disparos recentes')
+    expect(html).toContain('SOJA subiu 3.70% (135.00 → 140.00).')
+    expect(html).toContain('Soja')
+  })
+
+  it('says when nothing fired in the window', () => {
+    const html = renderToStaticMarkup(<AlertPanel alerts={[]} history={[]} />)
+
+    expect(html).toContain('Nenhum disparo nos últimos 7 dias')
+  })
+
   it('hides the header badge when nothing is above the threshold', () => {
     expect(renderToStaticMarkup(<AlertBadge alerts={[]} />)).toBe('')
   })

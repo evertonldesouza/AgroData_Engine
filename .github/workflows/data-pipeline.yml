@@ -64,12 +64,33 @@ jobs:
       - name: Run pipeline
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DATA_SOURCE: simulated
+          # Real CEPEA/ESALQ quotes. The simulated source remains available as
+          # an explicit override for development (DATA_SOURCE=simulated).
+          DATA_SOURCE: cepea
           LOG_JSON: 'true'
           LOG_LEVEL: INFO
-        run: >
-          agrodata collect
-          --dedupe-window 1800
-          --json
-          ${{ inputs.symbols && format('--symbols {0}', inputs.symbols) || '' }}
-          ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          set -o pipefail
+          agrodata collect \
+            --dedupe-window 86400 \
+            --json \
+            ${{ inputs.symbols && format('--symbols {0}', inputs.symbols) || '' }} \
+            ${{ inputs.dry_run && '--dry-run' || '' }} \
+            | tee collect-report.json
+
+      # The JSON report lives in the (unreadable from outside) run log, so any
+      # collection error is re-emitted as a check annotation, where it survives.
+      - name: Surface collection errors
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import json
+          import pathlib
+
+          try:
+              report = json.loads(pathlib.Path("collect-report.json").read_text())
+          except Exception:
+              raise SystemExit(0)
+          for error in report.get("errors", []):
+              print(f"::error::coleta: {error}")
+          PY

@@ -10,7 +10,9 @@ import SkeletonChart from './components/SkeletonChart'
 import TickerCard from './components/TickerCard'
 import { API_BASE_URL } from './api/client'
 import { useAlerts } from './hooks/useAlerts'
+import { useAlertHistory } from './hooks/useAlertHistory'
 import { useCommodities } from './hooks/useCommodities'
+import { useCommodityMeta } from './hooks/useCommodityMeta'
 import { usePriceHistory } from './hooks/usePriceHistory'
 import { flattenReadings, mergeSeries } from './lib/series'
 
@@ -24,6 +26,8 @@ export default function App() {
   const { snapshots, status, error, lastUpdated, isRefreshing, retryInSeconds, refresh } =
     useCommodities()
   const { alerts, status: alertsStatus } = useAlerts()
+  const { history: alertHistory } = useAlertHistory()
+  useCommodityMeta()
 
   const symbols = useMemo(() => snapshots.map((snapshot) => snapshot.symbol), [snapshots])
   const [range, setRange] = useState(DEFAULT_RANGE)
@@ -96,7 +100,7 @@ export default function App() {
           </section>
 
           <div className="mb-6">
-            <AlertPanel alerts={alerts} status={alertsStatus} />
+            <AlertPanel alerts={alerts} status={alertsStatus} history={alertHistory} />
           </div>
 
           <div className="grid gap-6 xl:grid-cols-[1.65fr_1fr]">

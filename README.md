@@ -30,11 +30,12 @@ data engine em Python tipado e frontend React 19.
 
 ## O problema
 
-Produtores e analistas acompanham soja e milho em planilhas e portais diferentes:
+Produtores e analistas acompanham commodities agrícolas em planilhas e portais diferentes:
 preço sem histórico comparável, variação calculada à mão e nenhuma visão de tendência.
 O AgroData Engine resolve isso com **um único fluxo auditável**: um pipeline coleta as
-cotações, grava em PostgreSQL, a API expõe histórico e tendências, e o dashboard
-mostra preço, variação e série temporal reais.
+cotações reais do **CEPEA/ESALQ** de 9 commodities (soja, milho, café, açúcar, boi gordo,
+algodão, trigo, laranja e etanol), grava em PostgreSQL, a API expõe histórico e tendências,
+e o dashboard mostra preço, variação e série temporal com a origem de cada número.
 
 | Camada | Responsabilidade | Stack |
 | --- | --- | --- |
@@ -154,7 +155,7 @@ Detalhes de camadas, fluxo de uma requisição e modelo de dados em
     "deltaPercent": 1.65,
     "trend": "up",
     "timestamp": "2026-10-22T14:02:00Z",
-    "source": "Simulated Market Data",
+    "source": "ESALQ/CEPEA",
     "history": [130.1, 132.4, 134.21, 136.42]
   }
 ]
@@ -262,9 +263,9 @@ Trade-offs documentados como ADRs — o "porquê" importa mais que o "o quê":
 
 - [ ] Autenticação JWT + RBAC para endpoints administrativos ([ADR 0004](./docs/adr/0004-public-read-only-api.md))
 - [ ] Gate numérico de cobertura no backend (hoje a cobertura é só coletada — ver [testes.md](./docs/testes.md))
-- [x] Coletor real de cotações — CEPEA/ESALQ (`DATA_SOURCE=cepea`, parser validável com
-      `agrodata verify-source --html pagina.html`)
-- [x] Alertas de variação no dashboard (severidade, painel e badge) — falta o envio ativo
+- [x] Coletor real de cotações — CEPEA/ESALQ em produção com 9 commodities ([ADR 0010](./docs/adr/0010-cepea-fonte-de-producao.md))
+- [x] Alertas de variação com limiar por commodity e histórico de disparos no dashboard — falta o envio ativo
+- [ ] Fase B — profundidade analítica: volatilidade, sazonalidade, correlação com dólar/clima, CONAB (desenho próprio)
 - [ ] Notificação de alertas por e-mail/Telegram a partir do pipeline
 - [ ] Séries de médias móveis persistidas no warehouse (hoje calculadas on-the-fly)
 - [ ] Coletor OpenTelemetry → Grafana (hoje: `/metrics` compatível com Prometheus)

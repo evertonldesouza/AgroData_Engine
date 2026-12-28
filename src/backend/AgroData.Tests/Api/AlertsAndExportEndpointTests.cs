@@ -47,6 +47,33 @@ public sealed class AlertsAndExportEndpointTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Alert_history_returns_recalculated_events_newest_first()
+    {
+        using var response = await _client.GetAsync("/api/alerts/history?days=30");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var payload = await response.Content.ReadFromJsonAsync<List<PriceAlert>>(Json);
+
+        Assert.NotNull(payload);
+
+        // Seed: SOJA 130→135→140 and MILHO 60→58→57 — every pair crosses 1.5%,
+        // so the recalculated history holds four events, newest first.
+        Assert.Equal(4, payload.Count);
+        Assert.All(payload, alert => Assert.True(Math.Abs(alert.ChangePercent) >= 1.5));
+        Assert.Equal(
+            payload,
+            payload.OrderByDescending(alert => alert.Timestamp).ToList());
+    }
+
+    [Fact]
+    public async Task Alert_history_rejects_an_invalid_window()
+    {
+        using var response = await _client.GetAsync("/api/alerts/history?days=0");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Export_returns_a_csv_attachment()
     {
         using var response = await _client.GetAsync("/api/commodities/export?symbol=SOJA&points=10");

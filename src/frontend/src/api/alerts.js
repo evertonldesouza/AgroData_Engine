@@ -34,6 +34,16 @@ export async function fetchAlerts(options) {
 }
 
 /**
+ * Alert events the API recalculated over the quote history, newest first.
+ * Same payload shape as the active alerts, so the normalisation is shared.
+ */
+export async function fetchAlertHistory(days = 7, options) {
+  const payload = await requestJson(`/api/alerts/history?days=${encodeURIComponent(String(days))}`, options)
+  if (!Array.isArray(payload)) return []
+  return payload.map(normalizeAlert).filter((alert) => alert.symbol.length > 0)
+}
+
+/**
  * Download URL of the CSV export for one symbol.
  *
  * The API answers with `Content-Disposition: attachment`, so a plain anchor is

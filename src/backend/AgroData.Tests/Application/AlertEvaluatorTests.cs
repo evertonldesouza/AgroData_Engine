@@ -2,6 +2,7 @@ using AgroData.Application.Alerts;
 using AgroData.Application.DTOs;
 using AgroData.Domain.Enums;
 using AgroData.Tests.TestSupport;
+using Microsoft.Extensions.Configuration;
 using Moq;
 
 namespace AgroData.Tests.Application;
@@ -82,6 +83,142 @@ public sealed class AlertEvaluatorTests
         var options = new AlertOptions { Enabled = false };
 
         Assert.Empty(AlertEvaluator.Evaluate([Snapshot("SOJA", 100, 10)], options));
+    }
+
+    [Fact]
+    public void Symbol_threshold_override_triggers_earlier()
+    {
+        var options = new AlertOptions
+        {
+            Enabled = true,
+            ThresholdPercent = 1.5,
+            SeverePercent = 3.0,
+            MaxAlerts = 10,
+            SymbolThresholds = new Dictionary<string, double> { ["BOI"] = 0.5 },
+        };
+
+        var alerts = AlertEvaluator.Evaluate(
+            [Snapshot("BOI", 100, 0.7), Snapshot("SOJA", 100, 0.7)],
+            options);
+
+        var alert = Assert.Single(alerts);
+        Assert.Equal("BOI", alert.Symbol);
+    }
+
+    [Fact]
+    public void Symbols_outside_the_map_use_the_global_threshold()
+    {
+        var options = new AlertOptions
+        {
+            Enabled = true,
+            ThresholdPercent = 1.5,
+            SeverePercent = 3.0,
+            SymbolThresholds = new Dictionary<string, double> { ["BOI"] = 0.5 },
+        };
+
+        Assert.Empty(AlertEvaluator.Evaluate([Snapshot("SOJA", 100, 1.0)], options));
+    }
+
+    [Fact]
+    public void ThresholdFor_prefers_the_symbol_override()
+    {
+        var options = new AlertOptions
+        {
+            ThresholdPercent = 1.5,
+            SymbolThresholds = new Dictionary<string, double> { ["BOI"] = 0.5 },
+        };
+
+        Assert.Equal(0.5, AlertEvaluator.ThresholdFor("BOI", options));
+        Assert.Equal(1.5, AlertEvaluator.ThresholdFor("SOJA", options));
+    }
+
+    [Fact]
+    public void Symbol_thresholds_bind_from_the_alerts_section()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Alerts:Enabled"] = "true",
+                ["Alerts:ThresholdPercent"] = "1.5",
+                ["Alerts:SymbolThresholds:BOI"] = "0.5",
+            })
+            .Build();
+
+        var options = configuration.GetSection(AlertOptions.SectionName).Get<AlertOptions>();
+
+        Assert.NotNull(options);
+        Assert.Equal(0.5, options.SymbolThresholds["BOI"]);
+    }
+
+    [Fact]
+    public void History_fires_on_pairs_that_cross_the_threshold()
+    {
+        var options = new AlertOptions { Enabled = true, ThresholdPercent = 1.5, SeverePercent = 3.0 };
+        var points = new[]
+        {
+            new PricePointResponse(new DateTime(2026, 10, 20, 8, 0, 0, DateTimeKind.Utc), 100.0),
+            new PricePointResponse(new DateTime(2026, 10, 21, 8, 0, 0, DateTimeKind.Utc), 102.0),
+            new PricePointResponse(new DateTime(2026, 10, 22, 8, 0, 0, DateTimeKind.Utc), 102.5),
+        };
+
+        var alerts = AlertEvaluator.EvaluateHistory(points, "SOJA", options);
+
+        var alert = Assert.Single(alerts);
+        Assert.Equal(AlertKind.PriceSpike, alert.Kind);
+        Assert.Equal(new DateTime(2026, 10, 21, 8, 0, 0, DateTimeKind.Utc), alert.Timestamp);
+        Assert.Equal(2.0, alert.ChangePercent);
+    }
+
+    [Fact]
+    public void History_ignores_a_flat_series()
+    {
+        var options = new AlertOptions { Enabled = true, ThresholdPercent = 1.5, SeverePercent = 3.0 };
+        var points = new[]
+        {
+            new PricePointResponse(new DateTime(2026, 10, 20, 8, 0, 0, DateTimeKind.Utc), 100.0),
+            new PricePointResponse(new DateTime(2026, 10, 21, 8, 0, 0, DateTimeKind.Utc), 100.0),
+        };
+
+        Assert.Empty(AlertEvaluator.EvaluateHistory(points, "SOJA", options));
+    }
+
+    [Fact]
+    public void History_escalates_severity()
+    {
+        var options = new AlertOptions { Enabled = true, ThresholdPercent = 1.5, SeverePercent = 3.0 };
+        var points = new[]
+        {
+            new PricePointResponse(new DateTime(2026, 10, 20, 8, 0, 0, DateTimeKind.Utc), 100.0),
+            new PricePointResponse(new DateTime(2026, 10, 21, 8, 0, 0, DateTimeKind.Utc), 96.0),
+        };
+
+        var alert = Assert.Single(AlertEvaluator.EvaluateHistory(points, "MILHO", options));
+
+        Assert.Equal(AlertKind.PriceDrop, alert.Kind);
+        Assert.Equal(AlertSeverity.Critical, alert.Severity);
+        Assert.Equal(-4.0, alert.ChangePercent);
+    }
+
+    [Fact]
+    public void History_respects_per_symbol_thresholds()
+    {
+        var options = new AlertOptions
+        {
+            Enabled = true,
+            ThresholdPercent = 1.5,
+            SeverePercent = 3.0,
+            SymbolThresholds = new Dictionary<string, double> { ["BOI"] = 0.5 },
+        };
+        var points = new[]
+        {
+            new PricePointResponse(new DateTime(2026, 10, 20, 8, 0, 0, DateTimeKind.Utc), 100.0),
+            new PricePointResponse(new DateTime(2026, 10, 21, 8, 0, 0, DateTimeKind.Utc), 100.7),
+        };
+
+        var alert = Assert.Single(AlertEvaluator.EvaluateHistory(points, "BOI", options));
+
+        Assert.Equal(0.7, alert.ChangePercent);
+        Assert.Equal(AlertSeverity.Warning, alert.Severity);
     }
 
     [Fact]
