@@ -1,0 +1,45 @@
+name: Data · Cotação PTAX (dólar)
+
+on:
+  schedule:
+    # 14:00 UTC = 11:00 (horário de Brasília), depois dos boletins da manhã do
+    # BCB. Dias úteis apenas: PTAX não publica nos fins de semana.
+    - cron: '0 14 * * 1-5'
+  workflow_dispatch: {}
+
+concurrency:
+  group: collect-fx
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: src/data-engine
+
+jobs:
+  collect-fx:
+    name: PTAX USD/BRL
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: src/data-engine/pyproject.toml
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Collect PTAX USD/BRL
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          LOG_JSON: 'true'
+          LOG_LEVEL: INFO
+        run: agrodata collect-fx --json

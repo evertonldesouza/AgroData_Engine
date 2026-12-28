@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,7 @@ import pytest
 from agrodata import __version__
 from agrodata.cli import build_parser, main
 from agrodata.config import get_settings
+from agrodata.schemas import PriceSample
 
 
 @pytest.fixture(autouse=True)
@@ -110,6 +112,76 @@ def test_analyze_without_data_is_not_an_error(
 
     assert main(["analyze"]) == 0
     assert "no data available" in capsys.readouterr().out
+
+
+class _FakePtax:
+    """Replaces PtaxCollector so the CLI test never touches the network."""
+
+    name = "ptax"
+
+    def __init__(self, sample: PriceSample | None) -> None:
+        self._sample = sample
+
+    def collect(self, symbol: str) -> PriceSample | None:
+        return self._sample
+
+
+def test_collect_fx_writes_the_ptax_quote_and_skips_the_second_same_day_run(
+    sqlite_env: str, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    main(["init-db"])
+    capsys.readouterr()
+    sample = PriceSample(
+        symbol="USD/BRL",
+        price=5.372,
+        timestamp=datetime(2026, 12, 23, 16, 10, tzinfo=UTC),
+        source="PTAX/BCB",
+    )
+    monkeypatch.setattr("agrodata.collectors.ptax.PtaxCollector", lambda: _FakePtax(sample))
+
+    assert main(["collect-fx", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["inserted"] == 1
+
+    # The stored value is the daily closing quote: a same-day rerun is a no-op.
+    assert main(["collect-fx", "--json"]) == 0
+    rerun = json.loads(capsys.readouterr().out)
+    assert rerun["inserted"] == 0
+    assert rerun["skipped"] == 1
+
+
+def test_collect_fx_dry_run_does_not_write(
+    sqlite_env: str, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    main(["init-db"])
+    capsys.readouterr()
+    sample = PriceSample(
+        symbol="USD/BRL",
+        price=5.372,
+        timestamp=datetime(2026, 12, 23, 16, 10, tzinfo=UTC),
+        source="PTAX/BCB",
+    )
+    monkeypatch.setattr("agrodata.collectors.ptax.PtaxCollector", lambda: _FakePtax(sample))
+
+    assert main(["collect-fx", "--dry-run", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["inserted"] == 0
+
+    main(["check", "--json"])
+    state = json.loads(capsys.readouterr().out)
+    assert state["rows"] == 0
+
+
+def test_collect_fx_without_data_reports_an_error(
+    sqlite_env: str, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    main(["init-db"])
+    capsys.readouterr()
+    monkeypatch.setattr("agrodata.collectors.ptax.PtaxCollector", lambda: _FakePtax(None))
+
+    assert main(["collect-fx", "--json"]) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["errors"]
 
 
 def test_invalid_configuration_exits_with_code_two(

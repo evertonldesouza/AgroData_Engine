@@ -77,6 +77,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     backfill.add_argument("--dry-run", action="store_true", help="report without writing")
 
+    collect_fx = subparsers.add_parser(
+        "collect-fx", help="collect the PTAX USD/BRL closing quote (one per day)"
+    )
+    add_common(collect_fx)
+    collect_fx.add_argument("--dry-run", action="store_true", help="collect without writing")
+
     analytics = subparsers.add_parser("analyze", help="print moving average trends")
     add_common(analytics)
     analytics.add_argument("--window", type=int, default=DEFAULT_WINDOW)
@@ -158,6 +164,76 @@ def _backfill(
             f"pending   : {len(report.samples) if args.dry_run else 'n/a'}",
             f"errors    : {len(report.errors)}",
             f"duration  : {report.duration_ms} ms",
+            *(f"  ! {error}" for error in report.errors),
+        ]
+    )
+    _emit(report.as_dict(), as_json=args.json, text=text)
+    return 0 if report.ok else 1
+
+
+def _collect_fx(
+    args: argparse.Namespace, settings: Settings, session_factory: sessionmaker[Session]
+) -> int:
+    """Store the PTAX USD/BRL closing quote — at most one row per day.
+
+    The day check runs *before* the write: a rerun of the same daily job must
+    not pollute the series with a second row carrying the same closing value.
+    """
+    from datetime import timedelta
+
+    from agrodata.collectors.ptax import PtaxCollector
+
+    collector = PtaxCollector()
+    sample = collector.collect("USD/BRL")
+    if sample is None:
+        _emit(
+            {"symbol": "USD/BRL", "errors": ["PTAX returned no closing quote"]},
+            as_json=args.json,
+            text="PTAX returned no closing quote — nothing written",
+        )
+        return 1
+
+    day_start = sample.timestamp.replace(hour=0, minute=0, second=0, microsecond=0)
+    with session_factory() as session:
+        stored_today = session.execute(
+            select(func.count())
+            .select_from(CommodityPrice)
+            .where(
+                CommodityPrice.symbol == sample.symbol,
+                CommodityPrice.timestamp >= day_start,
+                CommodityPrice.timestamp < day_start + timedelta(days=1),
+            )
+        ).scalar_one()
+    if stored_today:
+        payload = {
+            "symbol": sample.symbol,
+            "price": sample.price,
+            "timestamp": sample.timestamp.isoformat(),
+            "inserted": 0,
+            "skipped": 1,
+            "errors": [],
+            "dry_run": bool(args.dry_run),
+        }
+        _emit(
+            payload,
+            as_json=args.json,
+            text=f"USD/BRL closing quote for {day_start.date()} is already stored — skipped",
+        )
+        return 0
+
+    report = run_pipeline(
+        settings,
+        collector,
+        session_factory,
+        symbols=("USD/BRL",),
+        dry_run=args.dry_run,
+    )
+    text = "\n".join(
+        [
+            f"collector : {collector.name}",
+            f"inserted  : {report.inserted}",
+            f"skipped   : {report.skipped}",
+            f"errors    : {len(report.errors)}",
             *(f"  ! {error}" for error in report.errors),
         ]
     )
@@ -329,6 +405,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _collect(args, settings, session_factory)
     if args.command == "backfill":
         return _backfill(args, settings, session_factory)
+    if args.command == "collect-fx":
+        return _collect_fx(args, settings, session_factory)
     if args.command == "analyze":
         return _analyze(args, session_factory)
 
