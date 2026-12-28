@@ -59,7 +59,13 @@ public sealed class AnalyticsController : ControllerBase
         [FromQuery] int days = DefaultWindowDays,
         CancellationToken cancellationToken = default)
     {
-        if (!IsWindowValid(symbol, days))
+        if (string.IsNullOrWhiteSpace(symbol))
+        {
+            ModelState.AddModelError(nameof(symbol), "The symbol query parameter is required.");
+            return ValidationProblem(ModelState);
+        }
+
+        if (!IsWindowValid(days))
         {
             return ValidationProblem(ModelState);
         }
@@ -152,7 +158,13 @@ public sealed class AnalyticsController : ControllerBase
         [FromQuery] int days = DefaultWindowDays,
         CancellationToken cancellationToken = default)
     {
-        if (!IsWindowValid(symbol, days))
+        if (string.IsNullOrWhiteSpace(symbol))
+        {
+            ModelState.AddModelError(nameof(symbol), "The symbol query parameter is required.");
+            return ValidationProblem(ModelState);
+        }
+
+        if (!IsWindowValid(days))
         {
             return ValidationProblem(ModelState);
         }
@@ -174,13 +186,8 @@ public sealed class AnalyticsController : ControllerBase
                 response.Correlation ?? double.NaN));
     }
 
-    private bool IsWindowValid(string? symbol, int days)
+    private bool IsWindowValid(int days)
     {
-        if (string.IsNullOrWhiteSpace(symbol))
-        {
-            ModelState.AddModelError(nameof(symbol), "The symbol query parameter is required.");
-        }
-
         if (days < AnalyticsCalculator.MinWindowDays || days > AnalyticsCalculator.MaxWindowDays)
         {
             ModelState.AddModelError(
