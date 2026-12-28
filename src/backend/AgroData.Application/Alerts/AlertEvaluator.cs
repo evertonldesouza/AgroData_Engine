@@ -27,16 +27,32 @@ public static class AlertEvaluator
             return [];
         }
 
-        var threshold = Math.Max(0, options.ThresholdPercent);
-        var severe = Math.Max(threshold, options.SeverePercent);
-
         return snapshots
-            .Where(snapshot => snapshot.DeltaPercent is { } change && Math.Abs(change) >= threshold)
-            .Select(snapshot => Build(snapshot, severe))
+            .Where(snapshot => snapshot.DeltaPercent is { } change
+                && Math.Abs(change) >= ThresholdFor(snapshot.Symbol, options))
+            .Select(snapshot => Build(
+                snapshot,
+                Math.Max(ThresholdFor(snapshot.Symbol, options), options.SeverePercent)))
             .OrderByDescending(alert => alert.Severity)
             .ThenByDescending(alert => Math.Abs(alert.ChangePercent))
             .Take(Math.Max(1, options.MaxAlerts))
             .ToList();
+    }
+
+    /// <summary>
+    /// Absolute threshold for a symbol: its override when the map has one,
+    /// otherwise the global <see cref="AlertOptions.ThresholdPercent"/>.
+    /// </summary>
+    public static double ThresholdFor(string symbol, AlertOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(symbol);
+        ArgumentNullException.ThrowIfNull(options);
+
+        // Keys of SymbolThresholds are uppercase symbols (see AlertOptions).
+        var key = symbol.Trim().ToUpperInvariant();
+        return options.SymbolThresholds.TryGetValue(key, out var overrideThreshold)
+            ? Math.Max(0, overrideThreshold)
+            : Math.Max(0, options.ThresholdPercent);
     }
 
     private static PriceAlert Build(CommoditySnapshotResponse snapshot, double severeThreshold)

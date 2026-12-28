@@ -2,6 +2,7 @@ using AgroData.Application.Alerts;
 using AgroData.Application.DTOs;
 using AgroData.Domain.Enums;
 using AgroData.Tests.TestSupport;
+using Microsoft.Extensions.Configuration;
 using Moq;
 
 namespace AgroData.Tests.Application;
@@ -82,6 +83,71 @@ public sealed class AlertEvaluatorTests
         var options = new AlertOptions { Enabled = false };
 
         Assert.Empty(AlertEvaluator.Evaluate([Snapshot("SOJA", 100, 10)], options));
+    }
+
+    [Fact]
+    public void Symbol_threshold_override_triggers_earlier()
+    {
+        var options = new AlertOptions
+        {
+            Enabled = true,
+            ThresholdPercent = 1.5,
+            SeverePercent = 3.0,
+            MaxAlerts = 10,
+            SymbolThresholds = new Dictionary<string, double> { ["BOI"] = 0.5 },
+        };
+
+        var alerts = AlertEvaluator.Evaluate(
+            [Snapshot("BOI", 100, 0.7), Snapshot("SOJA", 100, 0.7)],
+            options);
+
+        var alert = Assert.Single(alerts);
+        Assert.Equal("BOI", alert.Symbol);
+    }
+
+    [Fact]
+    public void Symbols_outside_the_map_use_the_global_threshold()
+    {
+        var options = new AlertOptions
+        {
+            Enabled = true,
+            ThresholdPercent = 1.5,
+            SeverePercent = 3.0,
+            SymbolThresholds = new Dictionary<string, double> { ["BOI"] = 0.5 },
+        };
+
+        Assert.Empty(AlertEvaluator.Evaluate([Snapshot("SOJA", 100, 1.0)], options));
+    }
+
+    [Fact]
+    public void ThresholdFor_prefers_the_symbol_override()
+    {
+        var options = new AlertOptions
+        {
+            ThresholdPercent = 1.5,
+            SymbolThresholds = new Dictionary<string, double> { ["BOI"] = 0.5 },
+        };
+
+        Assert.Equal(0.5, AlertEvaluator.ThresholdFor("BOI", options));
+        Assert.Equal(1.5, AlertEvaluator.ThresholdFor("SOJA", options));
+    }
+
+    [Fact]
+    public void Symbol_thresholds_bind_from_the_alerts_section()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Alerts:Enabled"] = "true",
+                ["Alerts:ThresholdPercent"] = "1.5",
+                ["Alerts:SymbolThresholds:BOI"] = "0.5",
+            })
+            .Build();
+
+        var options = configuration.GetSection(AlertOptions.SectionName).Get<AlertOptions>();
+
+        Assert.NotNull(options);
+        Assert.Equal(0.5, options.SymbolThresholds["BOI"]);
     }
 
     [Fact]
