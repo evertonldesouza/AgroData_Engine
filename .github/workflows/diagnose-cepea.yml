@@ -57,15 +57,37 @@ jobs:
                     f"`<table>`={response.text.lower().count('<table>')}")
           PY
 
-      - name: Parse each saved page offline (verify-source --series)
+      - name: Diagnostics as annotations (logs are unreachable from the sandbox)
         run: |
-          echo '### Amostras parseadas do HTML estático' >> "$GITHUB_STEP_SUMMARY"
-          for file in /tmp/cepea/*.html; do
-            symbol=$(basename "$file" .html)
-            echo "- **${symbol}**: $(agrodata verify-source --series --html "$file" --symbol "$symbol" --json 2>&1 | tr -d '\n')"
-          done >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY'
+          import pathlib
 
-      - name: Warehouse row counts per symbol
+          import requests
+
+          from agrodata.collectors.cepea_series import parse_series_page
+          from agrodata.config import CEPEA_SERIES
+
+          ua = {
+              "User-Agent": "agrodata-engine/3.3 "
+              "(+https://github.com/evertonldesouza/AgroData_Engine)"
+          }
+          for symbol, url in CEPEA_SERIES.items():
+              response = requests.get(url, headers=ua, timeout=30)
+              response.raise_for_status()
+              html = response.text
+              samples = parse_series_page(html, symbol)
+              first = samples[0].timestamp.date().isoformat() if samples else "-"
+              last = samples[-1].timestamp.date().isoformat() if samples else "-"
+              message = (
+                  f"bytes={len(html)} tr={html.lower().count('<tr>')}"
+                  f" table={html.lower().count('<table>')}"
+                  f" samples={len(samples)} first={first} last={last}"
+                  f" lastprice={samples[-1].price if samples else '-'}"
+              )
+              print(f"::notice title=static-html-{symbol}::{message}")
+          PY
+
+      - name: Warehouse row counts per symbol (annotations)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
@@ -85,6 +107,8 @@ jobs:
           print("| --- | --- | --- | --- |")
           for symbol, count, first, last in rows:
               print(f"| {symbol} | {count} | {first} | {last} |")
+              print(f"::notice title=warehouse-{symbol}::"
+                    f"rows={count} first={first} last={last}")
           PY
 
       - name: Upload raw pages
