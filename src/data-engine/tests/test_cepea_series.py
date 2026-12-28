@@ -19,6 +19,8 @@ ETANOL = FIXTURES / "cepea_series_etanol.html"
         ("1737", 1737.0),
         ("3.1175", 3.1175),
         ("117.3", 117.3),
+        ("0.239", 0.239),
+        ("0.861", 0.861),
         (" 123.09 ", 123.09),
     ],
 )
@@ -78,10 +80,30 @@ def test_parse_page_skips_ambiguous_values(caplog: pytest.LogCaptureFixture) -> 
     assert "ambiguous" in caplog.text.lower()
 
 
-def test_parse_page_reads_weekly_ranges_by_their_end() -> None:
+def test_parse_page_reads_the_etanol_series_fixture() -> None:
+    # The real etanol series page holds single weekly dates with 3- and
+    # 4-decimal prices; the "0.239" style must be read as a decimal.
     samples = parse_series_page(ETANOL.read_text(encoding="utf-8"), "ETANOL")
 
-    assert samples[0].timestamp == datetime(2026, 12, 6, tzinfo=UTC)
+    assert len(samples) == 3
+    assert samples[0].timestamp == datetime(2002, 11, 29, tzinfo=UTC)
+    assert samples[0].price == pytest.approx(0.6842)
+    assert samples[2].price == pytest.approx(0.6926)
+
+
+def test_parse_page_reads_weekly_ranges_by_their_end() -> None:
+    # Range dates appear on the daily etanol indicator; the series parser
+    # keeps the same capability (the range's END date is the timestamp).
+    html = (
+        "<table>"
+        "<tr><td>19 - 22/10/2026</td><td>3.1175</td></tr>"
+        "<tr><td>12 - 16/10/2026</td><td>3.1045</td></tr>"
+        "</table>"
+    )
+
+    samples = parse_series_page(html, "ETANOL")
+
+    assert samples[0].timestamp == datetime(2026, 10, 22, tzinfo=UTC)
     assert samples[0].price == pytest.approx(3.1175)
 
 

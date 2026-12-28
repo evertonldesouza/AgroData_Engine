@@ -9,10 +9,12 @@ indicator parser, plus one that is specific to this format:
    logged — a wrong number in the warehouse is worse than a missing one.
 2. **Be verifiable offline** through fixtures, the same way as the daily
    indicator.
-3. **Point-decimal numbers are ambiguous.** The series pages write ``123.09``
-   (dot as decimal separator), but a dot followed by exactly three digits
-   (``1.737``) could be a thousands separator (1737) or a decimal (1.737).
-   That case is skipped with a log line: skipping beats guessing.
+3. **Point-decimal numbers can be ambiguous.** The series pages write
+   ``123.09`` (dot as decimal separator), and a dot followed by exactly
+   three digits (``1.737``) could be a thousands separator (1737) or a
+   decimal (1.737) — that case is skipped with a log line: skipping beats
+   guessing. ``0.239`` is exempt: thousands grouping never starts with
+   ``0.``, so it is always a decimal (real etanol series data relies on it).
 """
 
 from __future__ import annotations
@@ -35,10 +37,12 @@ _TAGS = re.compile(r"<[^>]+>")
 _DATE = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
 #: Point-decimal numbers with 1, 2 or 4 decimals ("117.3", "123.09",
 #: "3.1175") and bare integers ("1737"). Exactly three decimals after the
-#: dot ("1.737") are deliberately absent — see module docstring.
+#: dot are special: "0.239" can only be a decimal (no one writes 239 with a
+#: leading "0."), but "1.737" is genuinely ambiguous — see module docstring.
 _DECIMAL = re.compile(r"^(\d+)\.(\d{1,2}|\d{4})$")
+_LEADING_ZERO = re.compile(r"^0\.(\d{3})$")
 _INTEGER = re.compile(r"^(\d+)$")
-_AMBIGUOUS = re.compile(r"^\d+\.\d{3}$")
+_AMBIGUOUS = re.compile(r"^[1-9]\d*\.\d{3}$")
 _VALUE_COLUMN = 1
 
 
@@ -63,6 +67,10 @@ def parse_series_number(text: str) -> float | None:
     integer = _INTEGER.match(cleaned)
     if integer:
         return float(integer.group(1))
+
+    # "0.239" is unambiguous: thousands grouping never starts with "0.".
+    if _LEADING_ZERO.match(cleaned):
+        return float(cleaned)
 
     if _AMBIGUOUS.match(cleaned):
         logger.warning(
