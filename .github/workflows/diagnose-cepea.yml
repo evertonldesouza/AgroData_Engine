@@ -1,0 +1,95 @@
+name: Data · Diagnóstico CEPEA (séries)
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: src/data-engine
+
+jobs:
+  diagnose:
+    name: Séries estáticas + contagens do warehouse
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: src/data-engine/pyproject.toml
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Save the raw series pages (static HTML, no JavaScript)
+        run: |
+          mkdir -p /tmp/cepea
+          python3 - <<'PY' | tee "$GITHUB_STEP_SUMMARY"
+          import pathlib
+
+          import requests
+
+          from agrodata.config import CEPEA_SERIES
+
+          ua = {
+              "User-Agent": "agrodata-engine/3.3 "
+              "(+https://github.com/evertonldesouza/AgroData_Engine)"
+          }
+          out = pathlib.Path("/tmp/cepea")
+          for symbol, url in CEPEA_SERIES.items():
+              response = requests.get(url, headers=ua, timeout=30)
+              response.raise_for_status()
+              path = out / f"{symbol.lower()}.html"
+              path.write_text(response.text, encoding="utf-8")
+              print(f"- **{symbol}**: {len(response.text)} bytes, "
+                    f"`<tr>`={response.text.lower().count('<tr>')}, "
+                    f"`<table>`={response.text.lower().count('<table>')}")
+          PY
+
+      - name: Parse each saved page offline (verify-source --series)
+        run: |
+          echo '### Amostras parseadas do HTML estático' >> "$GITHUB_STEP_SUMMARY"
+          for file in /tmp/cepea/*.html; do
+            symbol=$(basename "$file" .html)
+            echo "- **${symbol}**: $(agrodata verify-source --series --html "$file" --symbol "$symbol" --json 2>&1 | tr -d '\n')"
+          done >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Warehouse row counts per symbol
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          echo '### Contagens do warehouse (por símbolo)' >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import os
+
+          from sqlalchemy import create_engine, text
+
+          engine = create_engine(os.environ["DATABASE_URL"])
+          with engine.connect() as connection:
+              rows = connection.execute(text(
+                  'SELECT "Symbol", COUNT(*), MIN("Timestamp"), MAX("Timestamp") '
+                  'FROM "Commodities" GROUP BY "Symbol" ORDER BY "Symbol"'
+              )).all()
+          print("| Symbol | Rows | First | Last |")
+          print("| --- | --- | --- | --- |")
+          for symbol, count, first, last in rows:
+              print(f"| {symbol} | {count} | {first} | {last} |")
+          PY
+
+      - name: Upload raw pages
+        uses: actions/upload-artifact@v4
+        with:
+          name: cepea-series-html
+          path: /tmp/cepea
+          retention-days: 7
