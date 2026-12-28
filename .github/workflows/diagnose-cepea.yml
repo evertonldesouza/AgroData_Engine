@@ -4,7 +4,7 @@ on:
   workflow_dispatch: {}
 
 permissions:
-  contents: read
+  contents: write
 
 defaults:
   run:
@@ -126,6 +126,47 @@ jobs:
               print(f"::notice title=warehouse-{symbol}::{source}"
                     f" rows={count} first={first} last={last}")
           PY
+
+      - name: Commit raw pages and endpoint probes to a scratch branch
+        env:
+          BRANCH: scratch/cepea-html-${{ github.run_id }}
+        run: |
+          python3 - <<'PY'
+          import pathlib
+
+          import requests
+
+          from agrodata.config import CEPEA_SERIES
+
+          ua = {
+              "User-Agent": "agrodata-engine/3.4 "
+              "(+https://github.com/evertonldesouza/AgroData_Engine)"
+          }
+          out = pathlib.Path("/tmp/cepea")
+          probes = [
+              "https://www.cepea.org.br/br/indicador/series/cafe.aspx?id=23",
+              "https://www.cepea.org.br/cs/consultas/serie.aspx",
+          ]
+          for index, url in enumerate(probes):
+              try:
+                  response = requests.get(url, headers=ua, timeout=30)
+                  (out / f"probe-{index}.txt").write_text(
+                      f"url={url}\nstatus={response.status_code}\n"
+                      f"bytes={len(response.text)}\n\n{response.text[:4000]}",
+                      encoding="utf-8",
+                  )
+              except Exception as exc:
+                  (out / f"probe-{index}.txt").write_text(f"url={url}\nerror={exc}")
+          PY
+          cd "$GITHUB_WORKSPACE"
+          git config user.name 'Everton L. de Souza'
+          git config user.email 'evertonldesouza@proton.me'
+          git checkout --orphan "$BRANCH"
+          git rm -rq --cached . 2>/dev/null || true
+          mkdir -p cepea-html && cp -r /tmp/cepea/. cepea-html/
+          git add cepea-html
+          git commit -qm 'diagnostico: htmls estaticos das series cepea'
+          git push -q origin "$BRANCH"
 
       - name: Upload raw pages
         uses: actions/upload-artifact@v4
