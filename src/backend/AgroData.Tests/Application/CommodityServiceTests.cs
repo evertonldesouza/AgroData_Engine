@@ -260,4 +260,45 @@ public sealed class CommodityServiceTests
         Assert.Empty(await _service.GetSeriesAsync("   ", DateTime.UtcNow));
         _repository.VerifyNoOtherCalls();
     }
+
+    [Fact]
+    public async Task GetVolatilityAsync_returns_null_for_a_blank_symbol()
+    {
+        Assert.Null(await _service.GetVolatilityAsync("   ", 30));
+        _repository.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task GetVolatilityAsync_returns_null_when_the_symbol_has_no_quotes()
+    {
+        // The service passes the symbol as typed; the repository normalises it.
+        _repository
+            .Setup(repository => repository.GetSeriesAsync(
+                "cafe", It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+
+        Assert.Null(await _service.GetVolatilityAsync("cafe", 30));
+    }
+
+    [Fact]
+    public async Task GetSeasonalityAsync_returns_null_when_the_symbol_has_no_quotes()
+    {
+        _repository
+            .Setup(repository => repository.GetSeriesAsync(
+                "CAFE", It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+
+        Assert.Null(await _service.GetSeasonalityAsync("CAFE"));
+    }
+
+    [Fact]
+    public async Task GetCorrelationAsync_returns_null_when_the_commodity_has_no_quotes()
+    {
+        _repository
+            .Setup(repository => repository.GetSeriesAsync(
+                "CAFE", It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+
+        Assert.Null(await _service.GetCorrelationAsync("CAFE", 30));
+    }
 }

@@ -1,3 +1,4 @@
+using AgroData.Application.Analytics;
 using AgroData.Application.Common;
 using AgroData.Application.DTOs;
 using AgroData.Application.Interfaces;
@@ -112,6 +113,88 @@ public sealed class CommodityService : ICommodityService
             .Select(row => new PricePointResponse(row.Timestamp, row.Price))
             .ToList();
     }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The repository reads at most the maximum window, anchored on wall-clock
+    /// time; the calculator re-anchors on the newest quote of the series.
+    /// </remarks>
+    public async Task<VolatilityResponse?> GetVolatilityAsync(
+        string symbol,
+        int days,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = await LoadSeriesForAnalyticsAsync(symbol, cancellationToken);
+        if (rows.Count == 0)
+        {
+            return null;
+        }
+
+        return AnalyticsCalculator.Volatility(rows[0].Symbol, ToPoints(rows), days);
+    }
+
+    /// <inheritdoc />
+    public async Task<SeasonalityResponse?> GetSeasonalityAsync(
+        string symbol,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(symbol))
+        {
+            return null;
+        }
+
+        var rows = await _repository.GetSeriesAsync(
+            symbol.Trim(), DateTime.MinValue, cancellationToken);
+        if (rows.Count == 0)
+        {
+            return null;
+        }
+
+        return AnalyticsCalculator.Seasonality(rows[0].Symbol, ToPoints(rows));
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The USD/BRL counterpart is fetched around the newest quote of the
+    /// commodity: a backfilled commodity may end weeks before the exchange rate
+    /// does, and the window must still contain data for both.
+    /// </remarks>
+    public async Task<CorrelationResponse?> GetCorrelationAsync(
+        string symbol,
+        int days,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = await LoadSeriesForAnalyticsAsync(symbol, cancellationToken);
+        if (rows.Count == 0)
+        {
+            return null;
+        }
+
+        var fxRows = await _repository.GetSeriesAsync(
+            AnalyticsCalculator.FxSymbol,
+            rows.Max(row => row.Timestamp).Date.AddDays(-AnalyticsCalculator.MaxWindowDays),
+            cancellationToken);
+
+        return AnalyticsCalculator.Correlation(rows[0].Symbol, ToPoints(rows), ToPoints(fxRows), days);
+    }
+
+    private async Task<IReadOnlyList<Commodity>> LoadSeriesForAnalyticsAsync(
+        string symbol,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(symbol))
+        {
+            return [];
+        }
+
+        return await _repository.GetSeriesAsync(
+            symbol.Trim(),
+            DateTime.UtcNow.Date.AddDays(-AnalyticsCalculator.MaxWindowDays),
+            cancellationToken);
+    }
+
+    private static IReadOnlyList<PricePointResponse> ToPoints(IReadOnlyList<Commodity> rows) =>
+        rows.Select(row => new PricePointResponse(row.Timestamp, row.Price)).ToList();
 
     private static CommoditySnapshotResponse BuildSnapshot(IEnumerable<Commodity> rows)
     {
