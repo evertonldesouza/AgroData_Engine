@@ -32,7 +32,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e .
 
-      - name: Save the raw series pages (static HTML, no JavaScript)
+      - name: Save raw responses as BINARY (xls/html) + structure annotations
         run: |
           mkdir -p /tmp/cepea
           python3 - <<'PY' | tee "$GITHUB_STEP_SUMMARY"
@@ -42,65 +42,56 @@ jobs:
 
           from agrodata.config import CEPEA_SERIES
 
-          ua = {
-              "User-Agent": "agrodata-engine/3.3 "
+          ours = {
+              "User-Agent": "agrodata-engine/3.4 "
               "(+https://github.com/evertonldesouza/AgroData_Engine)"
+          }
+          browser = {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+              "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36",
+              "Accept": "text/html,application/xhtml+xml",
           }
           out = pathlib.Path("/tmp/cepea")
           for symbol, url in CEPEA_SERIES.items():
-              response = requests.get(url, headers=ua, timeout=30)
-              response.raise_for_status()
-              path = out / f"{symbol.lower()}.html"
-              path.write_text(response.text, encoding="utf-8")
-              print(f"- **{symbol}**: {len(response.text)} bytes, "
-                    f"`<tr>`={response.text.lower().count('<tr>')}, "
-                    f"`<table>`={response.text.lower().count('<table>')}")
+              r1 = requests.get(url, headers=ours, timeout=30)
+              r1.raise_for_status()
+              (out / f"{symbol.lower()}.bin").write_bytes(r1.content)
+              print(f"- **{symbol}** ours: {len(r1.content)}B "
+                    f"ctype={r1.headers.get('content-type','-')} "
+                    f"disp={r1.headers.get('content-disposition','-')}")
+              if symbol == "CAFE":
+                  r2 = requests.get(url, headers=browser, timeout=30)
+                  r2.raise_for_status()
+                  (out / "cafe-browser.html").write_bytes(r2.content)
+                  low = r2.text.lower()
+                  print(f"- **CAFE** browser: {len(r2.content)}B "
+                        f"ctype={r2.headers.get('content-type','-')} "
+                        f"`<tr>`={low.count('<tr>')}")
           PY
 
-      - name: Diagnostics as annotations (logs are unreachable from the sandbox)
+      - name: Try parsing the CAFE .bin as Excel (annotations)
         run: |
-          python3 - <<'PY'
-          import re
+          pip install -q xlrd
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import pathlib
 
-          import requests
+          import pandas as pd
 
-          from agrodata.collectors.cepea_series import parse_series_page
-          from agrodata.config import CEPEA_SERIES
-
-          ua = {
-              "User-Agent": "agrodata-engine/3.3 "
-              "(+https://github.com/evertonldesouza/AgroData_Engine)"
-          }
-          for symbol, url in CEPEA_SERIES.items():
-              response = requests.get(url, headers=ua, timeout=30)
-              response.raise_for_status()
-              html = response.text
-              samples = parse_series_page(html, symbol)
-              first = samples[0].timestamp.date().isoformat() if samples else "-"
-              last = samples[-1].timestamp.date().isoformat() if samples else "-"
-              message = (
-                  f"bytes={len(html)} tr={html.lower().count('<tr>')}"
-                  f" table={html.lower().count('<table>')}"
-                  f" samples={len(samples)} first={first} last={last}"
-                  f" lastprice={samples[-1].price if samples else '-'}"
-              )
-              print(f"::notice title=static-html-{symbol}::{message}")
-              if symbol == "CAFE":
-                  for index, src in enumerate(
-                      re.findall(r'<script[^>]*src="([^"]+)"', html, re.I)[:12]
-                  ):
-                      print(f"::notice title=cafe-script-{index}::{src[:120]}")
-                  endpoints = re.findall(
-                      r"(?:url|action|src)\s*[:=]\s*[\"']([^\"']*(?:json|ajax|handler"
-                      r"|data|csv|txt|aspx|ashx)[^\"']*)[\"']",
-                      html,
-                      re.I,
-                  )
-                  seen: list[str] = []
-                  for item in endpoints:
-                      if item not in seen and len(seen) < 14:
-                          seen.append(item)
-                          print(f"::notice title=cafe-endpoint::{item[:140]}")
+          path = pathlib.Path("/tmp/cepea/cafe.bin")
+          try:
+              book = pd.read_excel(path, sheet_name=None, header=None)
+          except Exception as exc:
+              print(f"::error title=cafe-xls::read_excel falhou: {exc}")
+              raise SystemExit(0)
+          for name, frame in book.items():
+              rows = len(frame)
+              cols = list(frame.columns) if rows else []
+              print(f"::notice title=cafe-xls::sheet={name!r} rows={rows} "
+                    f"ncols={len(frame.columns)}")
+              for index in (0, 1, 2, rows - 2, rows - 1):
+                  if 0 <= index < rows:
+                      values = [str(v)[:18] for v in frame.iloc[index].tolist()[:6]]
+                      print(f"::notice title=cafe-row-{index}::{' | '.join(values)}")
           PY
 
       - name: Warehouse rows per symbol+source (annotations)
@@ -127,37 +118,10 @@ jobs:
                     f" rows={count} first={first} last={last}")
           PY
 
-      - name: Commit raw pages and endpoint probes to a scratch branch
+      - name: Commit raw responses to a scratch branch
         env:
           BRANCH: scratch/cepea-html-${{ github.run_id }}
         run: |
-          python3 - <<'PY'
-          import pathlib
-
-          import requests
-
-          from agrodata.config import CEPEA_SERIES
-
-          ua = {
-              "User-Agent": "agrodata-engine/3.4 "
-              "(+https://github.com/evertonldesouza/AgroData_Engine)"
-          }
-          out = pathlib.Path("/tmp/cepea")
-          probes = [
-              "https://www.cepea.org.br/br/indicador/series/cafe.aspx?id=23",
-              "https://www.cepea.org.br/cs/consultas/serie.aspx",
-          ]
-          for index, url in enumerate(probes):
-              try:
-                  response = requests.get(url, headers=ua, timeout=30)
-                  (out / f"probe-{index}.txt").write_text(
-                      f"url={url}\nstatus={response.status_code}\n"
-                      f"bytes={len(response.text)}\n\n{response.text[:4000]}",
-                      encoding="utf-8",
-                  )
-              except Exception as exc:
-                  (out / f"probe-{index}.txt").write_text(f"url={url}\nerror={exc}")
-          PY
           cd "$GITHUB_WORKSPACE"
           git config user.name 'Everton L. de Souza'
           git config user.email 'evertonldesouza@proton.me'
@@ -165,7 +129,7 @@ jobs:
           git rm -rq --cached . 2>/dev/null || true
           mkdir -p cepea-html && cp -r /tmp/cepea/. cepea-html/
           git add cepea-html
-          git commit -qm 'diagnostico: htmls estaticos das series cepea'
+          git commit -qm 'diagnostico: respostas brutas das series cepea'
           git push -q origin "$BRANCH"
 
       - name: Upload raw pages
