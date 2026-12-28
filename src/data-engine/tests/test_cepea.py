@@ -181,15 +181,15 @@ def test_factory_builds_the_cepea_collector() -> None:
 
 def test_cepea_source_requires_a_url_for_every_symbol() -> None:
     with pytest.raises(ValidationError, match="CEPEA_URL_TEMPLATE"):
-        Settings(data_source="cepea", database_url="sqlite://", symbols=("CAFE",))
+        Settings(data_source="cepea", database_url="sqlite://", symbols=("ARROZ",))
 
 
 def test_cepea_source_accepts_unknown_symbols_with_a_template() -> None:
     settings = Settings(
         data_source="cepea",
         database_url="sqlite://",
-        symbols=("CAFE",),
+        symbols=("ARROZ",),
         cepea_url_template="https://example.test/{symbol}.aspx",
     )
 
-    assert settings.symbols == ("CAFE",)
+    assert settings.symbols == ("ARROZ",)

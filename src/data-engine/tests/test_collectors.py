@@ -3,6 +3,7 @@ from __future__ import annotations
 import requests
 
 from agrodata.collectors import build_collector
+from agrodata.collectors.cepea import CepeaCollector
 from agrodata.collectors.http import HttpCollector
 from agrodata.collectors.simulated import SimulatedCollector
 from agrodata.config import Settings
@@ -115,7 +116,8 @@ def test_http_collector_handles_non_object_payloads() -> None:
 
 
 def test_factory_builds_the_configured_collector() -> None:
-    simulated = build_collector(Settings(database_url="sqlite://"))
+    simulated = build_collector(Settings(database_url="sqlite://", data_source="simulated"))
+    cepea = build_collector(Settings(database_url="sqlite://"))
     http = build_collector(
         Settings(
             database_url="sqlite://",
@@ -125,4 +127,13 @@ def test_factory_builds_the_configured_collector() -> None:
     )
 
     assert isinstance(simulated, SimulatedCollector)
+    assert isinstance(cepea, CepeaCollector)
     assert isinstance(http, HttpCollector)
+
+
+def test_factory_resolves_the_default_source_label() -> None:
+    cepea = build_collector(Settings(database_url="sqlite://"))
+    simulated = build_collector(Settings(database_url="sqlite://", data_source="simulated"))
+
+    assert cepea._source_label == "ESALQ/CEPEA"
+    assert simulated._source_label == "Simulated Market Data"

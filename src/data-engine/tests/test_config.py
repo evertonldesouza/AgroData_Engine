@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from agrodata.config import Settings
+from agrodata.config import CEPEA_URLS, DEFAULT_SOURCE_LABELS, DEFAULT_SYMBOLS, Settings
 
 
 def test_symbols_are_parsed_from_a_comma_separated_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -17,7 +17,52 @@ def test_symbols_are_parsed_from_a_comma_separated_env(monkeypatch: pytest.Monke
 
 def test_default_symbols_are_used_when_env_is_blank() -> None:
     settings = Settings(database_url="postgresql://localhost/db", symbols="")
-    assert settings.symbols == ("SOJA", "MILHO")
+    assert settings.symbols == (
+        "SOJA",
+        "MILHO",
+        "CAFE",
+        "ACUCAR",
+        "BOI",
+        "ALGODAO",
+        "TRIGO",
+        "LARANJA",
+        "ETANOL",
+    )
+
+
+def test_default_symbols_have_nine_commodities() -> None:
+    assert DEFAULT_SYMBOLS == (
+        "SOJA",
+        "MILHO",
+        "CAFE",
+        "ACUCAR",
+        "BOI",
+        "ALGODAO",
+        "TRIGO",
+        "LARANJA",
+        "ETANOL",
+    )
+
+
+def test_cepea_urls_cover_all_defaults() -> None:
+    assert set(DEFAULT_SYMBOLS) <= set(CEPEA_URLS)
+    assert all(url.startswith("https://www.cepea.esalq.usp.br/") for url in CEPEA_URLS.values())
+
+
+def test_default_source_is_cepea(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DATA_SOURCE", raising=False)
+    settings = Settings(database_url="postgresql://localhost/db", _env_file=None)
+    assert settings.data_source == "cepea"
+
+
+def test_source_label_defers_to_the_collector_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SOURCE_LABEL", raising=False)
+    settings = Settings(database_url="postgresql://localhost/db", _env_file=None)
+
+    assert settings.source_label is None
+    assert DEFAULT_SOURCE_LABELS["cepea"] == "ESALQ/CEPEA"
+    assert DEFAULT_SOURCE_LABELS["simulated"] == "Simulated Market Data"
+    assert DEFAULT_SOURCE_LABELS["http"] == "AgroData API"
 
 
 def test_password_is_masked_in_logs() -> None:
