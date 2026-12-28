@@ -55,26 +55,91 @@ public static class AlertEvaluator
             : Math.Max(0, options.ThresholdPercent);
     }
 
-    private static PriceAlert Build(CommoditySnapshotResponse snapshot, double severeThreshold)
+    /// <summary>
+    /// Recalculates the alert events of a symbol over its price history: every
+    /// consecutive pair of quotes that crosses the threshold is an event.
+    /// </summary>
+    /// <remarks>
+    /// Events are derived, not stored — recomputing is microseconds-cheap and
+    /// the result always reflects the thresholds currently in force.
+    /// </remarks>
+    /// <param name="points">Chronological series, oldest first.</param>
+    /// <param name="symbol">Ticker the series belongs to.</param>
+    /// <param name="options">Thresholds.</param>
+    /// <returns>Events in chronological order.</returns>
+    public static IReadOnlyList<PriceAlert> EvaluateHistory(
+        IReadOnlyList<PricePointResponse> points,
+        string symbol,
+        AlertOptions options)
     {
-        var change = snapshot.DeltaPercent ?? 0;
+        ArgumentNullException.ThrowIfNull(points);
+        ArgumentException.ThrowIfNullOrWhiteSpace(symbol);
+        ArgumentNullException.ThrowIfNull(options);
+
+        if (!options.Enabled || points.Count < 2)
+        {
+            return [];
+        }
+
+        var threshold = ThresholdFor(symbol, options);
+        var severe = Math.Max(threshold, options.SeverePercent);
+        var events = new List<PriceAlert>();
+
+        for (var index = 1; index < points.Count; index++)
+        {
+            var previous = points[index - 1];
+            var current = points[index];
+
+            if (previous.Price <= 0)
+            {
+                continue;
+            }
+
+            var change = (current.Price - previous.Price) / previous.Price * 100;
+            if (Math.Abs(change) < threshold)
+            {
+                continue;
+            }
+
+            events.Add(Build(symbol, current.Price, previous.Price, change, current.Timestamp, severe));
+        }
+
+        return events;
+    }
+
+    private static PriceAlert Build(
+        string symbol,
+        double price,
+        double referencePrice,
+        double change,
+        DateTime timestamp,
+        double severeThreshold)
+    {
         var isDrop = change < 0;
         var magnitude = Math.Abs(change);
-        var previousPrice = snapshot.PreviousPrice ?? snapshot.Price;
 
         return new PriceAlert(
-            Symbol: snapshot.Symbol,
+            Symbol: symbol,
             Kind: isDrop ? AlertKind.PriceDrop : AlertKind.PriceSpike,
             Severity: magnitude >= severeThreshold ? AlertSeverity.Critical : AlertSeverity.Warning,
-            Price: snapshot.Price,
-            ReferencePrice: snapshot.PreviousPrice ?? snapshot.Price,
+            Price: price,
+            ReferencePrice: referencePrice,
             ChangePercent: Math.Round(change, 2),
-            Timestamp: snapshot.Timestamp,
+            Timestamp: timestamp,
             // string.Create (not concatenation) keeps the single interpolated string
             // bound to an IFormatProvider, so the decimal separator never depends on
             // the server's culture.
             Message: string.Create(
                 CultureInfo.InvariantCulture,
-                $"{snapshot.Symbol} {(isDrop ? "caiu" : "subiu")} {magnitude:0.00}% ({previousPrice:0.00} → {snapshot.Price:0.00})."));
+                $"{symbol} {(isDrop ? "caiu" : "subiu")} {magnitude:0.00}% ({referencePrice:0.00} → {price:0.00})."));
     }
+
+    private static PriceAlert Build(CommoditySnapshotResponse snapshot, double severeThreshold) =>
+        Build(
+            snapshot.Symbol,
+            snapshot.Price,
+            snapshot.PreviousPrice ?? snapshot.Price,
+            snapshot.DeltaPercent ?? 0,
+            snapshot.Timestamp,
+            severeThreshold);
 }
