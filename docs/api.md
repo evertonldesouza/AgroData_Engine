@@ -83,6 +83,13 @@ Série histórica de um símbolo, com média móvel.
 
 `movingAverage` é `null` quando há menos de 3 pontos.
 
+> **USD/BRL:** a cotação PTAX do dólar vive na mesma tabela, mas não é uma
+> commodity — não aparece em `/api/commodities` nem em `/api/alerts`. O
+> histórico dela continua legível por este endpoint
+> (`/api/commodities/history?symbol=USD/BRL`) e alimenta
+> [`/api/analytics/correlation`](#get-apianalyticscorrelation).
+> ([ADR 0011](adr/0011-dolar-e-analytics.md))
+
 ## `GET /api/commodities/{id}`
 
 Cotação individual. `404` quando o `id` não existe.
@@ -162,9 +169,89 @@ cruzou o limite vira um evento, com a mesma forma de `GET /api/alerts`.
   o recálculo é sempre sobre as cotações cruas.
 - Cache igual ao dos alertas ativos (15 s).
 
+## `GET /api/analytics/volatility`
+
+Volatilidade anualizada de um símbolo: desvio-padrão dos **retornos diários
+simples** (última cotação de cada dia contra a anterior com cotação) dentro da
+janela, anualizada por √252 dias úteis ([ADR 0011](adr/0011-dolar-e-analytics.md)).
+
+| Query | Tipo | Padrão | Limite |
+| --- | --- | --- | --- |
+| `symbol` | string | — (obrigatório) | insensível a caixa |
+| `days` | int | 500 | 5–500 (`days=0` retorna `400`) |
+
+```json
+{
+  "symbol": "CAFE",
+  "dailyPercent": 1.42,
+  "annualizedPercent": 22.55,
+  "samples": 500
+}
+```
+
+A janela é **ancorada na cotação mais nova da série**, não no relógio do
+servidor — séries backfilladas que terminam semanas antes de "hoje" continuam
+com uma janela completa de observações. `samples` é o n que sustenta o número;
+`404` quando o símbolo não tem ao menos dois retornos diários.
+
+## `GET /api/analytics/seasonality`
+
+Sazonalidade por mês-calendário: retorno do mês (última cotação do mês contra
+a última do mês anterior) agregado sobre **toda** a história armazenada,
+com média e mediana por mês.
+
+| Query | Tipo | Padrão | Limite |
+| --- | --- | --- | --- |
+| `symbol` | string | — (obrigatório) | insensível a caixa |
+
+```json
+{
+  "symbol": "CAFE",
+  "months": [
+    { "month": 1, "avgPercent": 1.25, "medianPercent": 1.10, "samples": 24 },
+    null,
+    { "month": 3, "avgPercent": -0.41, "medianPercent": -0.30, "samples": 24 }
+  ]
+}
+```
+
+Doze posições fixas, janeiro a dezembro; **`null` quando o mês não tem
+amostras** — nunca zero fabricado. `404` quando a série não abrange dois meses
+(nenhum retorno mensal pode existir).
+
+## `GET /api/analytics/correlation`
+
+Correlação de Pearson entre os retornos diários da commodity e os do dólar
+PTAX (`USD/BRL`), com junção interna por dia — só dias em que **ambas** as
+séries têm retorno entram no cálculo.
+
+| Query | Tipo | Padrão | Limite |
+| --- | --- | --- | --- |
+| `symbol` | string | — (obrigatório) | insensível a caixa |
+| `days` | int | 500 | 5–500 (`days=0` retorna `400`) |
+
+```json
+{
+  "symbol": "CAFE",
+  "correlation": 0.42,
+  "samples": 312,
+  "minimumSamples": 30,
+  "reason": null
+}
+```
+
+Honestidade antes de número: com menos de **30 retornos sobrepostos** (ou com
+uma série constante, sem variância) `correlation` volta `null` e `reason`
+explica o porquê — a API não publica coeficiente que não consegue defender.
+`404` quando o símbolo não tem cotações.
+
+Os três endpoints publicam `ETag` com `Cache-Control: public, max-age=60`,
+como o histórico.
+
 ## Cache HTTP e requisições condicionais
 
-`GET /api/commodities` e `GET /api/commodities/history` publicam validadores:
+`GET /api/commodities`, `GET /api/commodities/history` e os endpoints de
+`/api/analytics/*` publicam validadores:
 
 ```http
 HTTP/1.1 200 OK

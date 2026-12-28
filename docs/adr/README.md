@@ -15,6 +15,7 @@ decisão e consequências — inclusive as negativas.
 | [0008](./0008-documentacao-como-criterio-de-aceite.md) | Documentação é critério de aceite e é verificada por CI | aceito |
 | [0009](./0009-superpowers-vendorizado.md) | Metodologia Superpowers vendorizada em `skills/` | aceito |
 | [0010](./0010-cepea-fonte-de-producao.md) | CEPEA/ESALQ como fonte de produção com 9 commodities | aceito |
+| [0011](./0011-dolar-e-analytics.md) | Dólar PTAX fora das superfícies de commodity e analytics honestos | aceito |
 
 Formato baseado em [Michael Nygard](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions).
-Ao propor uma mudança estrutural, adicione `0011-....md` e atualize esta tabela.
+Ao propor uma mudança estrutural, adicione `0012-....md` e atualize esta tabela.

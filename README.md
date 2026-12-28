@@ -139,6 +139,9 @@ Detalhes de camadas, fluxo de uma requisição e modelo de dados em
 | `GET` | `/api/commodities/{id}` | Cotação individual |
 | `GET` | `/api/commodities/export?symbol=SOJA&points=500` | Série histórica em CSV (download) |
 | `GET` | `/api/alerts` | Movimentos acima do limite, por severidade |
+| `GET` | `/api/analytics/volatility?symbol=CAFE&days=500` | Volatilidade diária e anualizada (×√252), com n |
+| `GET` | `/api/analytics/seasonality?symbol=CAFE` | Retorno mensal por mês-calendário (mês sem amostra = `null`) |
+| `GET` | `/api/analytics/correlation?symbol=CAFE&days=500` | Pearson com USD/BRL; `null` + motivo com amostra pequena |
 | `GET` | `/metrics` | Métricas de requisição (formato Prometheus) |
 | `GET` | `/health` · `/health/live` · `/health/ready` | Status agregado, liveness e readiness |
 | `GET` | `/swagger` | Documentação interativa (OpenAPI) |
@@ -265,7 +268,7 @@ Trade-offs documentados como ADRs — o "porquê" importa mais que o "o quê":
 - [ ] Gate numérico de cobertura no backend (hoje a cobertura é só coletada — ver [testes.md](./docs/testes.md))
 - [x] Coletor real de cotações — CEPEA/ESALQ em produção com 9 commodities ([ADR 0010](./docs/adr/0010-cepea-fonte-de-producao.md))
 - [x] Alertas de variação com limiar por commodity e histórico de disparos no dashboard — falta o envio ativo
-- [ ] Fase B — profundidade analítica: volatilidade, sazonalidade, correlação com dólar/clima, CONAB (desenho próprio)
+- [x] Fase B — backfill de séries completas, dólar PTAX e analytics (volatilidade, sazonalidade, correlação com o dólar) ([ADR 0011](./docs/adr/0011-dolar-e-analytics.md)); clima/CONAB ficam para a fase seguinte
 - [ ] Notificação de alertas por e-mail/Telegram a partir do pipeline
 - [ ] Séries de médias móveis persistidas no warehouse (hoje calculadas on-the-fly)
 - [ ] Coletor OpenTelemetry → Grafana (hoje: `/metrics` compatível com Prometheus)
