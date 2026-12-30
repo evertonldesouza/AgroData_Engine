@@ -67,28 +67,43 @@ jobs:
                   print(f"::error title=fx::{error[:120]}")
           PY
           python3 - <<'PY'
-          from datetime import timedelta
-
           import requests
 
-          from agrodata.collectors.ptax import PTAX_URL
+          def probe(name: str, url: str, headers: dict[str, str] | None = None) -> None:
+              try:
+                  response = requests.get(url, timeout=30, headers=headers or {})
+                  text = response.text
+                  records = 0
+                  last = "-"
+                  if response.ok:
+                      payload = response.json()
+                      rows = payload.get("value", payload if isinstance(payload, list) else [])
+                      records = len(rows)
+                      if rows:
+                          last = rows[-1].get("cotacaoVenda") or rows[-1].get("valor") or "-"
+                  message = (
+                      f"status={response.status_code} bytes={len(text)} "
+                      f"records={records} last={last}"
+                  )
+                  print(f"::notice title=probe-{name}::{message[:140]}")
+              except Exception as exc:
+                  print(f"::error title=probe-{name}::{str(exc)[:140]}")
 
-          window = 8
-          query = (
-              "@dataInicial='2026-12-21'"
-              f"&@dataFinalCotacao='2026-12-29'"
+          olinda = (
+              "https://olinda.bcb.gov.br/olinda/servico/PTAX/version/v1/odata/"
+              "CotacaoDolarPeriodo(dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)"
+              "?@dataInicial='12-21-2026'&@dataFinalCotacao='12-29-2026'"
               "&$format=json&$top=200"
           )
-          try:
-              response = requests.get(f"{PTAX_URL}?{query}", timeout=30)
-              payload = response.json()
-              rows = payload.get("value", []) if response.ok else []
-              message = (
-                  f"status={response.status_code} bytes={len(response.content)}"
-                  f" records={len(rows)}"
-                  f" last={rows[-1]['cotacaoVenda'] if rows else '-'}"
-              )
-              print(f"::notice title=fx-probe::{message[:140]}")
-          except Exception as exc:
-              print(f"::error title=fx-probe::{str(exc)[:140]}")
+          sgs = (
+              "https://api.bcb.gov.br/dados/serie/bcdata.sgs.10813/dados"
+              "?formato=json&dataInicial=21/12/2026&dataFinal=29/12/2026"
+          )
+          browser = {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+              "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+          }
+          probe("olinda-padrao", olinda)
+          probe("olinda-browser", olinda, browser)
+          probe("sgs-10813", sgs, browser)
           PY
