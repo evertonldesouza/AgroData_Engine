@@ -42,4 +42,53 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           LOG_JSON: 'true'
           LOG_LEVEL: INFO
-        run: agrodata collect-fx --json
+        run: |
+          set -o pipefail
+          agrodata collect-fx --json | tee fx-report.json
+
+      # O log do run é inacessível de fora do Actions; o relatório (e o
+      # diagnóstico do endpoint do Olinda) vira annotation, que sobrevive.
+      - name: Surface report and probe the endpoint
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          python3 - <<'PY' | tee "$GITHUB_STEP_SUMMARY"
+          import json
+          import pathlib
+
+          try:
+              report = json.loads(pathlib.Path("fx-report.json").read_text())
+          except Exception:
+              print("::notice title=fx::sem relatorio JSON (falha antes do report)")
+          else:
+              print(f"report: `{json.dumps(report)[:300]}`")
+              for error in report.get("errors", []):
+                  print(f"::error title=fx::{error[:120]}")
+          PY
+          python3 - <<'PY'
+          from datetime import timedelta
+
+          import requests
+
+          from agrodata.collectors.ptax import PTAX_URL
+
+          window = 8
+          query = (
+              "@dataInicial='2026-12-21'"
+              f"&@dataFinalCotacao='2026-12-29'"
+              "&$format=json&$top=200"
+          )
+          try:
+              response = requests.get(f"{PTAX_URL}?{query}", timeout=30)
+              payload = response.json()
+              rows = payload.get("value", []) if response.ok else []
+              message = (
+                  f"status={response.status_code} bytes={len(response.content)}"
+                  f" records={len(rows)}"
+                  f" last={rows[-1]['cotacaoVenda'] if rows else '-'}"
+              )
+              print(f"::notice title=fx-probe::{message[:140]}")
+          except Exception as exc:
+              print(f"::error title=fx-probe::{str(exc)[:140]}")
+          PY
