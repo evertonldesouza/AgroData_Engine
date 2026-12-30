@@ -48,10 +48,12 @@ jobs:
 
       - name: Ruff format
         run: |
-          ruff --version
+          ruff --version | sed 's/^/::notice title=ruff-ver::/'
+          which ruff | sed 's/^/::notice title=ruff-path::/'
           ruff format --check . || true
           ruff format --check . --diff > /tmp/fmt.diff || true
-          head -c 1200 /tmp/fmt.diff | sed 's/^/::notice title=fmt-diff::/' || true
+          wc -c /tmp/fmt.diff | sed 's/^/::notice title=fmt-size::/'
+          tail -c 1400 /tmp/fmt.diff | sed 's/^/::notice title=fmt-tail::/' || true
           ruff format --check .
 
       - name: Mypy (strict)
