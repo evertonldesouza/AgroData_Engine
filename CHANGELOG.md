@@ -25,6 +25,11 @@ fase A misturados às cotações reais.
   `--dry-run`) e workflow `purge-simulated.yml` para remover as ~1,7 mil
   linhas "Simulated Market Data" herdadas da fase A — dados constantes que
   contaminavam volatilidade e correlação.
+- **PTAX via SGS 10813**: o endpoint Olinda do BCB responde 403 a IPs de
+  datacenter (bloqueio de origem no WAF), o que fez o primeiro `collect-fx`
+  falhar no Actions. O coletor passa a ler a mesma cotação oficial na API
+  aberta do BCB (série SGS 10813, fechamento venda diário); `USD/BRL` com
+  `source="PTAX/BCB"` inalterado.
 
 ## [3.4.0] — 2026-12-28
 

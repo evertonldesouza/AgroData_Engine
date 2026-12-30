@@ -71,3 +71,14 @@ Três tensões aparecem de imediato:
   sustenta, a API responde o motivo em vez de um coeficiente.
 - Clima/INMET e CONAB ficam para a fase seguinte; a forma dos endpoints já
   aceita um segundo par de séries sem mudança de contrato.
+
+## Atualização (2026-12-28, pós-implantação)
+
+O primeiro run do `collect-fx` no Actions falhou: o Olinda responde **403
+ao IP do runner** — também com User-Agent de navegador, ou seja, bloqueio
+de origem (WAF), não de assinatura. A decisão de endpoint muda sem mudar a
+decisão de fonte: a mesma PTAX oficial existe na API aberta de dados do
+BCB (`api.bcb.gov.br`, série SGS **10813** — "Dólar/ptax dólar americano
+venda", um valor de fechamento por dia), que aceita chamadas de
+datacenter. O coletor passa a ler a SGS; `symbol`, `source="PTAX/BCB"` e o
+contrato de armazenamento ficam inalterados.
