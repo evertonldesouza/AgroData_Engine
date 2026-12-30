@@ -1,0 +1,80 @@
+name: Data · Purga de fonte
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: 'Label exato da Source a remover (ex.: Simulated Market Data)'
+        required: true
+        default: 'Simulated Market Data'
+      dry_run:
+        description: 'Apenas contar, sem apagar'
+        type: boolean
+        default: true
+      confirm:
+        description: 'Confirmar a operação destrutiva (exige true para apagar)'
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: src/data-engine
+
+jobs:
+  purge:
+    name: Purga por Source
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: src/data-engine/pyproject.toml
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Purga (dry run ou confirmada)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          LOG_JSON: 'true'
+          LOG_LEVEL: INFO
+        run: |
+          set -o pipefail
+          agrodata purge \
+            --source '${{ inputs.source }}' \
+            ${{ (inputs.dry_run || inputs.confirm != 'true') && '--dry-run' || '' }} \
+            --json \
+            | tee purge-report.json
+
+      - name: Resumo e annotation
+        if: always()
+        run: |
+          python3 - <<'PY' | tee "$GITHUB_STEP_SUMMARY"
+          import json
+          import pathlib
+
+          try:
+              report = json.loads(pathlib.Path("purge-report.json").read_text())
+          except Exception:
+              raise SystemExit(0)
+          mode = "DRY RUN" if report.get("dryRun") else "EXECUTADA"
+          message = (
+              f"mode={mode} source={report.get('source')}"
+              f" matched={report.get('matched')} deleted={report.get('deleted')}"
+          )
+          print(f"**Purga {mode}** — source: `{report.get('source')}`,"
+                f" matched: {report.get('matched')}, deleted: {report.get('deleted')}")
+          print(f"::notice title=purge::{message[:150]}")
+          PY

@@ -1,3 +1,14 @@
+"""Tests for the CEPEA series workbook parser (full-history .xls files).
+
+The fixtures are REAL workbooks downloaded from
+``https://www.cepea.org.br/br/indicador/series/{commodity}.aspx?id={id}``
+during the Phase B diagnosis (2026-12-28): the "series" endpoint answers
+with an Excel 5.0 workbook (OLE2), never an HTML table — that is why the
+first HTML-based backfill parsed zero rows. The fixtures are trimmed by
+nature of the endpoint itself (one workbook per commodity) and are kept as
+regression anchors: if CEPEA changes the layout, these tests fail.
+"""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -5,107 +16,117 @@ from pathlib import Path
 
 import pytest
 
-from agrodata.collectors.cepea_series import parse_series_number, parse_series_page
+from agrodata.collectors.cepea_series import (
+    CepeaParseError,
+    fetch_series_workbook,
+    parse_series_workbook,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
-CAFE = FIXTURES / "cepea_series_cafe.html"
-ETANOL = FIXTURES / "cepea_series_etanol.html"
+CAFE = FIXTURES / "cepea_series_cafe.xls"
+ETANOL = FIXTURES / "cepea_series_etanol.xls"
+SOJA = FIXTURES / "cepea_series_soja.xls"
 
 
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ("123.09", 123.09),
-        ("1737", 1737.0),
-        ("3.1175", 3.1175),
-        ("117.3", 117.3),
-        ("0.239", 0.239),
-        ("0.861", 0.861),
-        (" 123.09 ", 123.09),
-    ],
-)
-def test_parse_series_number_reads_point_decimal(raw: str, expected: float) -> None:
-    assert parse_series_number(raw) == pytest.approx(expected)
+def test_parse_workbook_reads_the_full_cafe_history() -> None:
+    # The café workbook holds the whole published Arábica series since
+    # 02/09/1996 — the acceptance proof of Phase B.
+    samples = parse_series_workbook(CAFE.read_bytes(), "CAFE")
 
-
-@pytest.mark.parametrize("raw", ["", "—", "abc", "123,09", "1.737.00"])
-def test_parse_series_number_rejects_garbage(raw: str) -> None:
-    # "123,09" is the daily-indicator format, not the series one;
-    # two dots ("1.737.00") are impossible in either reading.
-    assert parse_series_number(raw) is None
-
-
-def test_parse_series_number_never_guesses_a_thousands_separator(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    # A dot followed by exactly three digits is ambiguous: "1.737" may be a
-    # thousands separator (1737) or a decimal (1.737). Skipping beats guessing.
-    assert parse_series_number("1.737") is None
-    assert "ambiguous" in caplog.text.lower()
-
-
-def test_parse_page_reads_every_dated_row() -> None:
-    samples = parse_series_page(CAFE.read_text(encoding="utf-8"), "CAFE")
-
-    assert len(samples) == 6
+    assert len(samples) == 7548
     assert samples[0].timestamp == datetime(1996, 9, 2, tzinfo=UTC)
     assert samples[0].price == pytest.approx(123.09)
-    assert samples[-1].timestamp == datetime(1996, 9, 9, tzinfo=UTC)
-    assert samples[-1].price == pytest.approx(117.3)
+    assert samples[-1].timestamp == datetime(2026, 12, 23, tzinfo=UTC)
+    assert samples[-1].price == pytest.approx(1737.0)
     assert all(sample.symbol == "CAFE" and sample.source == "ESALQ/CEPEA" for sample in samples)
 
 
-def test_parse_page_skips_rows_without_a_price() -> None:
-    html = (
-        "<table><tr><th>Data</th><th>&Agrave; vista R$</th></tr>"
-        "<tr><td>02/01/2026</td><td>136.42</td></tr>"
-        "<tr><td>05/01/2026</td><td>&mdash;</td></tr>"
-        "<tr><td>06/01/2026</td><td>137.00</td></tr></table>"
-    )
+def test_parse_workbook_reads_the_etanol_weekly_series() -> None:
+    # Etanol publishes one row per week with 3-4 decimal prices: the typed
+    # float cell removes the whole decimal-ambiguity problem.
+    samples = parse_series_workbook(ETANOL.read_bytes(), "ETANOL")
 
-    samples = parse_series_page(html, "SOJA")
-
-    assert [sample.timestamp.day for sample in samples] == [2, 6]
-
-
-def test_parse_page_skips_ambiguous_values(caplog: pytest.LogCaptureFixture) -> None:
-    html = (
-        "<table><tr><td>02/01/2026</td><td>1.737</td></tr>"
-        "<tr><td>05/01/2026</td><td>1737.00</td></tr></table>"
-    )
-
-    samples = parse_series_page(html, "CAFE")
-
-    assert [sample.price for sample in samples] == [pytest.approx(1737.0)]
-    assert "ambiguous" in caplog.text.lower()
-
-
-def test_parse_page_reads_the_etanol_series_fixture() -> None:
-    # The real etanol series page holds single weekly dates with 3- and
-    # 4-decimal prices; the "0.239" style must be read as a decimal.
-    samples = parse_series_page(ETANOL.read_text(encoding="utf-8"), "ETANOL")
-
-    assert len(samples) == 3
+    assert len(samples) == 1257
     assert samples[0].timestamp == datetime(2002, 11, 29, tzinfo=UTC)
     assert samples[0].price == pytest.approx(0.6842)
-    assert samples[2].price == pytest.approx(0.6926)
+    assert samples[-1].timestamp == datetime(2026, 12, 23, tzinfo=UTC)
+    assert samples[-1].price == pytest.approx(3.1175)
 
 
-def test_parse_page_reads_weekly_ranges_by_their_end() -> None:
-    # Range dates appear on the daily etanol indicator; the series parser
-    # keeps the same capability (the range's END date is the timestamp).
-    html = (
-        "<table>"
-        "<tr><td>19 - 22/10/2026</td><td>3.1175</td></tr>"
-        "<tr><td>12 - 16/10/2026</td><td>3.1045</td></tr>"
-        "</table>"
+def test_parse_workbook_reads_the_soja_series() -> None:
+    # The workbook has THREE columns (Data, R$, US$) — the parser must take
+    # the BRL one (column index 1) and ignore the dollar column.
+    samples = parse_series_workbook(SOJA.read_bytes(), "SOJA")
+
+    assert len(samples) == 5182
+    assert samples[0].timestamp == datetime(2006, 3, 13, tzinfo=UTC)
+    assert samples[0].price == pytest.approx(27.66)
+    assert samples[-1].price == pytest.approx(160.64)
+
+
+def test_parse_workbook_rejects_non_excel_bytes() -> None:
+    # The old failure mode: an HTML page (or any non-OLE2 payload) must be a
+    # loud parse error, never a silent zero-row success.
+    with pytest.raises(CepeaParseError, match="not a CEPEA series workbook"):
+        parse_series_workbook(b"<html><body>erro</body></html>", "SOJA")
+
+
+def test_parse_workbook_requires_the_data_header() -> None:
+    # An OLE2 file without the "Data" header row is also rejected loudly.
+    ole_without_table = CAFE.read_bytes()[:512]  # header sector only, no rows
+    with pytest.raises(CepeaParseError):
+        parse_series_workbook(ole_without_table, "CAFE")
+
+
+class _FakeResponse:
+    def __init__(self, content: bytes) -> None:
+        self.content = content
+        self.headers: dict[str, str] = {}
+
+    def raise_for_status(self) -> None:
+        return None
+
+
+class _FakeSession:
+    def __init__(self, content: bytes) -> None:
+        self.content = content
+        self.requested: dict[str, object] = {}
+
+    def get(self, url: str, timeout: float, headers: dict[str, str]) -> _FakeResponse:
+        self.requested = {"url": url, "timeout": timeout, "headers": headers}
+        return _FakeResponse(self.content)
+
+
+def test_fetch_series_workbook_returns_raw_bytes() -> None:
+    session = _FakeSession(b"D0CF11E0A1B11AE1-fake-workbook")
+
+    data = fetch_series_workbook(
+        "https://www.cepea.org.br/br/indicador/series/cafe.aspx?id=23",
+        session=session,  # type: ignore[arg-type]
+        timeout_seconds=12.5,
     )
 
-    samples = parse_series_page(html, "ETANOL")
+    assert data.startswith(b"D0CF")
+    assert session.requested["timeout"] == 12.5
+    headers = session.requested["headers"]
+    assert isinstance(headers, dict)
+    assert "agrodata-engine" in headers["User-Agent"]
 
-    assert samples[0].timestamp == datetime(2026, 10, 22, tzinfo=UTC)
-    assert samples[0].price == pytest.approx(3.1175)
 
+def test_fetch_series_workbook_surfaces_http_errors() -> None:
+    class _FailingResponse:
+        content = b""
 
-def test_parse_page_returns_empty_without_a_table() -> None:
-    assert parse_series_page("<html><body>erro</body></html>", "SOJA") == []
+        def raise_for_status(self) -> None:
+            msg = "503"
+            raise AssertionError(msg)
+
+    class _FailingSession:
+        def get(self, url: str, timeout: float, headers: dict[str, str]) -> _FailingResponse:
+            return _FailingResponse()
+
+    with pytest.raises(AssertionError):
+        fetch_series_workbook(
+            "https://www.cepea.org.br/br/indicador/series/cafe.aspx?id=23",
+            session=_FailingSession(),  # type: ignore[arg-type]
+        )

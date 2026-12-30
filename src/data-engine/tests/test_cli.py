@@ -215,18 +215,18 @@ def test_verify_source_reads_a_series_page(
 ) -> None:
     from agrodata.cli import main
 
-    fixture = Path(__file__).parent / "fixtures" / "cepea_series_cafe.html"
-    page = tmp_path / "cafe.html"
-    page.write_text(fixture.read_text(encoding="utf-8"), encoding="utf-8")
+    fixture = Path(__file__).parent / "fixtures" / "cepea_series_cafe.xls"
+    page = tmp_path / "cafe.xls"
+    page.write_bytes(fixture.read_bytes())
 
     assert (
         main(["verify-source", "--html", str(page), "--symbol", "CAFE", "--series", "--json"]) == 0
     )
     payload = json.loads(capsys.readouterr().out)
     assert payload["parsed"] is True
-    assert payload["samples"] == 6
+    assert payload["samples"] == 7548
     assert payload["first"] == "1996-09-02"
-    assert payload["last"] == "1996-09-09"
+    assert payload["last"] == "2026-12-23"
 
 
 def test_verify_source_reports_an_unparseable_page(

@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
-from agrodata.collectors.cepea_series import fetch_series_page, parse_series_page
+from agrodata.collectors.cepea_series import fetch_series_workbook, parse_series_workbook
 from agrodata.config import CEPEA_SERIES, Settings
 from agrodata.db import TRANSIENT_ERRORS
 from agrodata.models import CommodityPrice
@@ -125,7 +125,7 @@ def run_backfill(
     *,
     symbols: tuple[str, ...] | None = None,
     dry_run: bool = False,
-    fetch: Callable[..., str] = fetch_series_page,
+    fetch: Callable[..., bytes] = fetch_series_workbook,
 ) -> BackfillReport:
     """Fill the warehouse with the full published series of each symbol."""
     started = datetime.now(UTC)
@@ -145,13 +145,19 @@ def run_backfill(
                 continue
 
             try:
-                html = fetch(url)
+                data = fetch(url)
+                samples = parse_series_workbook(data, symbol)
             except Exception as exc:  # defensive: one page must not kill the run
-                logger.exception("Series fetch failed", extra={"symbol": symbol})
+                logger.exception("Series fetch/parse failed", extra={"symbol": symbol})
                 report.errors.append(f"{symbol}: {exc}")
                 continue
 
-            samples = parse_series_page(html, symbol)
+            if not samples:
+                # Honesty gate: a series page that yields zero rows once
+                # masked a broken backfill behind a green run.
+                report.errors.append(f"{symbol}: series workbook yielded no samples")
+                continue
+
             missing = _missing(session, symbol, samples)
             report.samples.extend(missing)
             report.skipped += len(samples) - len(missing)

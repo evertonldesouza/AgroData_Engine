@@ -11,18 +11,18 @@ from agrodata.config import Settings
 from agrodata.models import CommodityPrice
 
 FIXTURES = Path(__file__).parent / "fixtures"
-CAFE_HTML = FIXTURES / "cepea_series_cafe.html"
 SETTINGS = Settings(database_url="sqlite://")
+CAFE_ROWS = 7548  # linhas de dados do workbook real de café (desde 02/09/1996)
 
 
 @pytest.fixture
 def fake_fetch():
-    """Fetch fake: cada símbolo lê a própria fixture de série."""
+    """Fetch fake: cada símbolo devolve o próprio workbook real de série."""
 
-    def fetch(url: str, **_: object) -> str:
+    def fetch(url: str, **_: object) -> bytes:
         for symbol in ("cafe", "etanol", "soja"):
             if f"series/{symbol}" in url:
-                return (FIXTURES / f"cepea_series_{symbol}.html").read_text(encoding="utf-8")
+                return (FIXTURES / f"cepea_series_{symbol}.xls").read_bytes()
         raise AssertionError(f"url inesperada no teste: {url}")
 
     return fetch
@@ -53,25 +53,25 @@ def _count(session_factory, symbol: str | None = None) -> int:
 
 
 def test_inserts_only_the_missing_dates(session_factory, fake_fetch) -> None:
-    # A série de café da fixture tem 6 dias (2..6 e 9/09); 2 já estão no banco.
+    # Dois dias de 09/1996 já estão no banco; o resto da série entra.
     _seed(session_factory, "CAFE", 2, 3)
 
     report = run_backfill(SETTINGS, session_factory, symbols=("CAFE",), fetch=fake_fetch)
 
-    assert report.inserted == 4
+    assert report.inserted == CAFE_ROWS - 2
     assert report.skipped == 2
     assert report.errors == []
-    assert _count(session_factory, "CAFE") == 6
+    assert _count(session_factory, "CAFE") == CAFE_ROWS
 
 
 def test_backfill_is_idempotent(session_factory, fake_fetch) -> None:
     first = run_backfill(SETTINGS, session_factory, symbols=("CAFE",), fetch=fake_fetch)
     second = run_backfill(SETTINGS, session_factory, symbols=("CAFE",), fetch=fake_fetch)
 
-    assert first.inserted == 6
+    assert first.inserted == CAFE_ROWS
     assert second.inserted == 0
-    assert second.skipped == 6
-    assert _count(session_factory, "CAFE") == 6
+    assert second.skipped == CAFE_ROWS
+    assert _count(session_factory, "CAFE") == CAFE_ROWS
 
 
 def test_dry_run_reports_without_writing(session_factory, fake_fetch) -> None:
@@ -81,7 +81,7 @@ def test_dry_run_reports_without_writing(session_factory, fake_fetch) -> None:
         SETTINGS, session_factory, symbols=("CAFE",), dry_run=True, fetch=fake_fetch
     )
 
-    assert len(report.samples) == 5
+    assert len(report.samples) == CAFE_ROWS - 1
     assert report.inserted == 0
     assert _count(session_factory, "CAFE") == 1
 
@@ -92,30 +92,39 @@ def test_unknown_symbol_fails_in_isolation(session_factory, fake_fetch) -> None:
 
     assert any(error.startswith("LARANJA") for error in report.errors)
     assert not report.ok
-    assert report.inserted == 6
-    assert _count(session_factory, "CAFE") == 6
+    assert report.inserted == CAFE_ROWS
+    assert _count(session_factory, "CAFE") == CAFE_ROWS
 
 
-def test_duplicate_dates_within_a_page_keep_the_first(session_factory, fake_fetch) -> None:
-    html = (
-        "<table>"
-        "<tr><td>02/01/2026</td><td>136.42</td></tr>"
-        "<tr><td>02/01/2026</td><td>999.99</td></tr>"
-        "</table>"
+def test_zero_samples_is_a_loud_error(session_factory) -> None:
+    # A causa raiz da fase B: payload que não é um workbook (ex.: HTML de
+    # bloqueio) precisa virar ERRO no relatório — nunca um run verde com
+    # zero linhas inseridas.
+    report = run_backfill(
+        SETTINGS, session_factory, symbols=("CAFE",), fetch=lambda url, **_: b"<html>erro</html>"
     )
 
-    def fetch(url: str, **_: object) -> str:
-        return html
+    assert any("CAFE" in error for error in report.errors)
+    assert not report.ok
+    assert report.inserted == 0
+    assert _count(session_factory, "CAFE") == 0
 
-    report = run_backfill(SETTINGS, session_factory, symbols=("CAFE",), fetch=fetch)
 
-    assert report.inserted == 1
-    assert _count(session_factory, "CAFE") == 1
-    with session_factory() as session:
-        stored = session.execute(
-            select(CommodityPrice.price).where(CommodityPrice.symbol == "CAFE")
-        ).scalar_one()
-    assert stored == pytest.approx(136.42)
+def test_fetch_failure_is_recorded_and_isolated(session_factory) -> None:
+    def failing_fetch(url: str, **_: object) -> bytes:
+        msg = "connection refused"
+        raise RuntimeError(msg)
+
+    report = run_backfill(
+        SETTINGS,
+        session_factory,
+        symbols=("CAFE", "SOJA"),
+        fetch=failing_fetch,  # type: ignore[arg-type, arg-type]
+    )
+
+    assert len(report.errors) == 2
+    assert not report.ok
+    assert report.inserted == 0
 
 
 def test_default_symbols_are_the_ones_with_a_public_series(session_factory, fake_fetch) -> None:
@@ -124,5 +133,5 @@ def test_default_symbols_are_the_ones_with_a_public_series(session_factory, fake
     report = run_backfill(SETTINGS, session_factory, fetch=fake_fetch)
 
     processed = {sample.symbol for sample in report.samples}
-    assert processed == {"CAFE", "ETANOL", "SOJA"}  # as 3 fixtures do teste
+    assert processed == {"CAFE", "ETANOL", "SOJA"}  # os 3 workbooks do teste
     assert "LARANJA" not in processed
