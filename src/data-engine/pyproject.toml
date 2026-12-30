@@ -31,11 +31,11 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-  "mypy>=1.11",
+  "mypy==2.5.*",
   "pandas-stubs",
   "pytest>=8.2",
   "pytest-cov>=5",
-  "ruff>=0.6",
+  "ruff==0.17.*",
   "types-requests",
 ]
 
