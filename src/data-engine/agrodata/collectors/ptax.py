@@ -1,15 +1,20 @@
-"""Collector for the Banco Central do Brasil PTAX dollar quotes (Olinda OData).
+"""Collector for the Banco Central do Brasil PTAX dollar quotes (SGS series).
 
-PTAX is the official reference exchange rate; the Olinda endpoint is public
-and needs no API key. Two honesty rules carry over from the CEPEA collectors:
+PTAX is the official reference exchange rate. Phase B proved the Olinda
+OData endpoint (``olinda.bcb.gov.br``) answers **403 to datacenter IPs**
+(same result with a browser User-Agent), so GitHub Actions can never fetch
+it. The same official value lives in the BCB's open-data API
+(``api.bcb.gov.br``, SGS series **10813** — "Dólar/ptax dólar americano
+venda", the daily closing rate) which does accept datacenter calls, so the
+collector reads that series instead. Two honesty rules carry over from the
+CEPEA collectors:
 
-1. **Never guess a price.** A request failure or an unexpected payload returns
-   ``None`` and is logged — a wrong number in the warehouse is worse than a
-   missing one.
-2. **One quote per day:** the PTAX bulletin publishes several quotes per
-   day; the stored value is the *closing* quote (last bulletin of the day).
-   The quote timestamps are Brasília time (Brazil has no DST since 2019), so
-   they are converted to UTC with the fixed -3 offset.
+1. **Never guess a price.** A request failure or an unexpected payload
+   returns ``None`` and is logged — a wrong number in the warehouse is
+   worse than a missing one.
+2. **One quote per day.** SGS 10813 publishes exactly one value per day
+   (the closing rate). The sample is timestamped at the official close,
+   13:00 Brasília (Brazil has no DST since 2019) = 16:00 UTC.
 """
 
 from __future__ import annotations
@@ -23,59 +28,63 @@ from agrodata.schemas import PriceSample
 
 logger = logging.getLogger(__name__)
 
-PTAX_URL = (
-    "https://olinda.bcb.gov.br/olinda/servico/PTAX/version/v1/odata/"
-    "CotacaoDolarPeriodo(dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)"
-)
+PTAX_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.10813/dados"
 
 SYMBOL = "USD/BRL"
 SOURCE = "PTAX/BCB"
 #: Brazil abolished DST in 2019, so the BRT offset is fixed.
 _BRT = timezone(timedelta(hours=-3))
+#: The PTAX closing bulletin is fixed at 13:00 BRT.
+_CLOSE_HOUR = 13
+
+
+def _parse_date(text: object) -> datetime | None:
+    """Parse the SGS ``dd/mm/yyyy`` date, or ``None`` for anything else."""
+    if not isinstance(text, str):
+        return None
+    try:
+        day, month, year = (int(part) for part in text.strip().split("/"))
+    except ValueError:
+        return None
+    try:
+        return datetime(year, month, day, _CLOSE_HOUR, tzinfo=_BRT)
+    except ValueError:
+        logger.warning("Ignoring an impossible PTAX date", extra={"raw": text})
+        return None
+
+
+def _parse_value(value: object) -> float | None:
+    """Accept a string or numeric SGS value; anything else is skipped."""
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, str):
+        try:
+            price = float(value)
+        except ValueError:
+            return None
+    elif isinstance(value, int | float):
+        price = float(value)
+    else:
+        return None
+    return price if price > 0 else None
 
 
 def parse_ptax(payload: object) -> list[PriceSample]:
-    """Turn an Olinda ``CotacaoDolarPeriodo`` payload into daily samples.
-
-    Keeps only the closing quote of each day, oldest first.
-    """
-    if not isinstance(payload, dict):
+    """Turn an SGS series payload into daily closing samples, oldest first."""
+    if not isinstance(payload, list):
         return []
-    rows = payload.get("value")
-    if not isinstance(rows, list):
-        return []
-
-    closing: dict[str, float] = {}
-    latest_when: dict[str, str] = {}
-    for row in rows:
-        if not isinstance(row, dict):
-            continue
-        when = row.get("cotacaoData")
-        price = row.get("cotacaoVenda")
-        if not isinstance(when, str) or when[:10].count("-") != 2:
-            continue
-        if not isinstance(price, (int, float)) or price <= 0:
-            continue
-        # ISO-ish strings sort lexicographically: the max is the last bulletin.
-        if when >= latest_when.get(when[:10], ""):
-            latest_when[when[:10]] = when
-            closing[when[:10]] = float(price)
 
     samples: list[PriceSample] = []
-    for day in sorted(closing):
-        try:
-            timestamp = datetime.strptime(latest_when[day][:19], "%Y-%m-%d %H:%M:%S").replace(
-                tzinfo=_BRT
-            )
-        except ValueError:
-            logger.warning("Ignoring an impossible PTAX timestamp", extra={"raw": latest_when[day]})
+    for row in payload:
+        if not isinstance(row, dict):
+            continue
+        timestamp = _parse_date(row.get("data"))
+        price = _parse_value(row.get("valor"))
+        if timestamp is None or price is None:
             continue
         samples.append(
             PriceSample(
-                symbol=SYMBOL,
-                price=closing[day],
-                timestamp=timestamp.astimezone(UTC),
-                source=SOURCE,
+                symbol=SYMBOL, price=price, timestamp=timestamp.astimezone(UTC), source=SOURCE
             )
         )
     return samples
@@ -97,18 +106,13 @@ class PtaxCollector:
         self._timeout = timeout_seconds
         self._session = session or requests.Session()
         self._session.headers.update(
-            {"Accept": "application/json", "User-Agent": "agrodata-engine/3.3"}
+            {"Accept": "application/json", "User-Agent": "agrodata-engine/3.4"}
         )
 
     def _url(self) -> str:
         start = datetime.now(tz=_BRT).date() - timedelta(days=self._days)
         end = datetime.now(tz=_BRT).date()
-        query = (
-            f"@dataInicial='{start:%d-%m-%Y}'"
-            f"&@dataFinalCotacao='{end:%d-%m-%Y}'"
-            "&$format=json&$top=200"
-        )
-        return f"{PTAX_URL}?{query}"
+        return f"{PTAX_URL}?formato=json&dataInicial={start:%d/%m/%Y}&dataFinal={end:%d/%m/%Y}"
 
     def collect(self, symbol: str) -> PriceSample | None:
         del symbol  # the collector always answers for USD/BRL

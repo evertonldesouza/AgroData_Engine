@@ -1,26 +1,10 @@
-{
-  "@odata.context": "https://olinda.bcb.gov.br/olinda/servico/PTAX/version/v1/odata/$metadata#_CotacaoDolarPeriodo",
-  "value": [
-    {
-      "cotacaoCompra": 5.301,
-      "cotacaoVenda": 5.321,
-      "dataHoraCotacao": "2026-12-22 10:05:03.357",
-      "cotacaoData": "2026-12-22 10:05:03.357",
-      "tipoBoletim": "Abertura"
-    },
-    {
-      "cotacaoCompra": 5.352,
-      "cotacaoVenda": 5.372,
-      "dataHoraCotacao": "2026-12-22 13:05:03.357",
-      "cotacaoData": "2026-12-22 13:05:03.357",
-      "tipoBoletim": "Fechamento"
-    },
-    {
-      "cotacaoCompra": 5.41,
-      "cotacaoVenda": 5.43,
-      "dataHoraCotacao": "2026-12-23 13:10:00.000",
-      "cotacaoData": "2026-12-23 13:10:00.000",
-      "tipoBoletim": "Fechamento"
-    }
-  ]
-}
+[
+  {
+    "data": "22/12/2026",
+    "valor": "5.372"
+  },
+  {
+    "data": "23/12/2026",
+    "valor": "5.43"
+  }
+]
