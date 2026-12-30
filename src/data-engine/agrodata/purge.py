@@ -87,10 +87,9 @@ def run_purge(
         )
 
         if matched and not dry_run:
+
             def attempt() -> None:
-                session.execute(
-                    delete(CommodityPrice).where(CommodityPrice.source == label)
-                )
+                session.execute(delete(CommodityPrice).where(CommodityPrice.source == label))
                 session.commit()
 
             write = retry(

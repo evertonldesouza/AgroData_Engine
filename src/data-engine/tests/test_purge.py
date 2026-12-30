@@ -39,9 +39,7 @@ def _count(session_factory, source: str | None = None) -> int:
 def test_dry_run_counts_without_deleting(session_factory) -> None:
     _seed(session_factory)
 
-    report = run_purge(
-        SETTINGS, session_factory, source="Simulated Market Data", dry_run=True
-    )
+    report = run_purge(SETTINGS, session_factory, source="Simulated Market Data", dry_run=True)
 
     assert report.deleted == 0
     assert report.matched == 3
