@@ -23,3 +23,7 @@ cursor-agent
 openhands
 devin-ai
 jules
+arena-ai-coding-agent
+antigravity
+windsurf
+aider

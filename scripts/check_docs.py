@@ -46,7 +46,6 @@ REQUIRED_DOCS = (
     "docs/adr/README.md",
     "CONTRIBUTING.md",
     "SECURITY.md",
-    "AGENTS.md",
     "CHANGELOG.md",
 )
 

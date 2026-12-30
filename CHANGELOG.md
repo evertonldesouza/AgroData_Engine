@@ -113,7 +113,7 @@ Metodologia [Superpowers](https://github.com/obra/superpowers) versionada no pro
   debugging, revisão e verificação antes de concluir.
 - **`AGENTS.md` — "Metodologia de trabalho"**: mapa tarefa → skill, anúncio
   obrigatório de uso e precedência (instruções do projeto vêm antes das skills).
-- **[`docs/superpowers.md`](./docs/superpowers.md)**: mecanismo, atualização do
+- **`docs/superpowers.md`**: mecanismo, atualização do
   upstream e instalação opcional por harness.
 - **[ADR 0009](docs/adr/0009-superpowers-vendorizado.md)**: por que vendorizar em
   `skills/` em vez de plugin por máquina ou submodule.

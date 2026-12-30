@@ -1,6 +1,6 @@
 # ADR 0009 — Metodologia Superpowers vendorizada em `skills/`
 
-- **Status:** aceito
+- **Status:** substituído
 - **Data:** 2026-11-23
 
 ## Contexto
@@ -24,13 +24,13 @@ Restrições da casa:
 
 Vendorizar o núcleo do Superpowers **neste repositório**:
 
-1. [`skills/`](../../skills/) — espelho das 15 skills do upstream (v7.1.0),
+1. `skills/` — espelho das 15 skills do upstream (v7.1.0),
    81 arquivos, ~668 KB, com `LICENSE` (MIT) e `skills/README.md` registrando
    origem, versão e o comando de atualização com `rsync --delete`;
-2. [`AGENTS.md`](../../AGENTS.md) ganha a seção "Metodologia de trabalho": mapa
+2. `AGENTS.md` ganha a seção "Metodologia de trabalho": mapa
    tarefa → skill, anúncio obrigatório ("Using `<skill>` to `<purpose>`") e a
    precedência — instruções do usuário e do projeto vêm **antes** das skills;
-3. [`docs/superpowers.md`](../superpowers.md) documenta mecanismo, atualização,
+3. `docs/superpowers.md` documenta mecanismo, atualização,
    instalação opcional por harness e limites;
 4. os manifests de plugin, hooks de runtime e `index.js` do upstream **não**
    são copiados — são específicos de harness.
@@ -77,3 +77,13 @@ Vendorizar o núcleo do Superpowers **neste repositório**:
 - **Reescrever/adaptar as skills em português:** a redação das skills é
   material comportamental testado pelos mantidores; traduzir/reescrever perde a
   validação upstream e cria drift — mantemos o texto original como está.
+
+
+## Substituição (2026-12-30)
+
+As diretrizes técnicas, convenções arquiteturais, TDD e governança de branch única/identidade foram consolidadas em [`CONTRIBUTING.md`](../../CONTRIBUTING.md), mantendo configurações de assistentes estritamente locais e fora do controle de versão.
+
+
+## Substituição (2026-12-30)
+
+As diretrizes técnicas, convenções arquiteturais, TDD e governança de branch única/identidade foram consolidadas em [`CONTRIBUTING.md`](../../CONTRIBUTING.md), mantendo configurações de assistentes estritamente locais e fora do controle de versão.

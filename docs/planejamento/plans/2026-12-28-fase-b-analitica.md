@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12 + pandas (engine), .NET 9 + EF Core (API), React + Vite + vitest (frontend), GitHub Actions.
 
-**Spec:** [docs/superpowers/specs/2026-12-28-fase-b-analitica-design.md](../specs/2026-12-28-fase-b-analitica-design.md)
+**Spec:** [docs/planejamento/specs/2026-12-28-fase-b-analitica-design.md](../specs/2026-12-28-fase-b-analitica-design.md)
 
 ## Global Constraints
 
@@ -139,7 +139,7 @@
 
 ### Task 10: Documentação, PR final e pós-merge
 
-**Files:** Create `docs/adr/0011-dolar-e-analytics.md`; Modify `docs/api.md` (3 endpoints + USD/BRL no `/history`), `docs/product-context.md`, `README.md` (roadmap), `docs/adr/README.md` (0011, rodapé 0012), `CHANGELOG.md` (3.4.0), `docs/superpowers/plans/…` (tabela do catálogo com ids reais).
+**Files:** Create `docs/adr/0011-dolar-e-analytics.md`; Modify `docs/api.md` (3 endpoints + USD/BRL no `/history`), `docs/product-context.md`, `README.md` (roadmap), `docs/adr/README.md` (0011, rodapé 0012), `CHANGELOG.md` (3.4.0), `docs/planejamento/plans/…` (tabela do catálogo com ids reais).
 
 - [x] Executar backfill de verdade no Actions (9 símbolos) e registrar o relatório no PR (prova).
 - [x] `check_docs.py` verde; CI completo no PR; `gh pr merge <n> --squash`; pós-merge `Guard · identidade` verde; apagar branch remota.

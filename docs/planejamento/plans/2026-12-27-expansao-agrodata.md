@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12 + SQLAlchemy/tenacity (engine), .NET 9 + EF Core (API), React + Vite + vitest (frontend), GitHub Actions (ingestão horária).
 
-**Spec:** [docs/superpowers/specs/2026-12-27-expansao-agrodata-design.md](../specs/2026-12-27-expansao-agrodata-design.md)
+**Spec:** [docs/planejamento/specs/2026-12-27-expansao-agrodata-design.md](../specs/2026-12-27-expansao-agrodata-design.md)
 
 ## Decisões que este plano trava (dos pontos em aberto da spec)
 

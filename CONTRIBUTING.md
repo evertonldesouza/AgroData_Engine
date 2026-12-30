@@ -11,10 +11,7 @@ contribuição real.
 4. Garanta que os três conjuntos de testes passam.
 5. Abra o PR preenchendo o template (Why / What / How).
 
-Durante o trabalho, siga a metodologia do projeto: skills do Superpowers em
-[`skills/`](skills/README.md) — brainstorm antes de construir, plano antes de
-implementar, TDD na implementação, verificação antes de concluir. Mapa e regras
-em [`AGENTS.md`](./AGENTS.md); mecanismo em [`docs/superpowers.md`](./docs/superpowers.md).
+Durante o trabalho, siga o protocolo de engenharia do projeto: diagnóstico ponta a ponta antes de construir, plano cirúrgico antes de implementar, TDD real (`RED -> GREEN -> REFACTOR`) na implementação, política de branch única (`main` + 1 branch ativa) e verificação completa antes de concluir.
 
 ## Commits
 
@@ -105,3 +102,11 @@ discussão.
 
 Proposta que altere contratos entre módulos deve vir com um ADR em `docs/adr/` e
 a atualização da tabela em `docs/adr/README.md`.
+
+## Governança de Engenharia, Branch Única e Autoria
+
+1. **Política de Branch Única:** mantenha apenas `main` e no máximo 1 branch ativa de trabalho por vez, sempre partindo de `origin/main` atualizada (`git fetch origin --prune`). Remova branches imediatamente após o merge.
+2. **Diagnóstico e Funções Puras:** leia o fluxo real ponta a ponta antes de alterar código; isole regras determinísticas (cálculos, validações, formatação e parsing) em funções puras desacopladas de I/O, banco ou interface.
+3. **TDD Real (`RED -> GREEN -> REFACTOR`):** escreva primeiro o teste cobrindo o requisito ou reproduzindo o bug (incluindo casos de borda, autorização e concorrência/idempotência), confirme a falha pelo motivo esperado e só então implemente o código mínimo e refatore.
+4. **Verificação Obrigatória:** execute linter, checagem de tipos, suíte completa de testes e build de produção com `0 erros` antes de concluir qualquer entrega.
+5. **Autoria 100% Humana:** commits, tags e PRs devem refletir exclusivamente autores humanos reais, seguindo Conventional Commits, sem identidades `[bot]` nem trailers automatizados (`Co-authored-by` de ferramentas, `Generated with/by`, `Assisted by`). Ao fazer squash-merge via GitHub CLI, utilize corpo limpo e remova a branch absorvida.

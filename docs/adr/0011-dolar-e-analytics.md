@@ -2,7 +2,7 @@
 
 - **Status:** aceito
 - **Data:** 2026-12-28
-- **Desenho aprovado:** [specs/2026-12-28-fase-b-analitica-design.md](../superpowers/specs/2026-12-28-fase-b-analitica-design.md)
+- **Desenho aprovado:** [specs/2026-12-28-fase-b-analitica-design.md](../planejamento/specs/2026-12-28-fase-b-analitica-design.md)
 
 ## Contexto
 

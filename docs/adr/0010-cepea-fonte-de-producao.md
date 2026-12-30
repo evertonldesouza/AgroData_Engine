@@ -2,7 +2,7 @@
 
 - **Status:** aceito
 - **Data:** 2026-12-27
-- **Desenho aprovado:** [specs/2026-12-27-expansao-agrodata-design.md](../superpowers/specs/2026-12-27-expansao-agrodata-design.md)
+- **Desenho aprovado:** [specs/2026-12-27-expansao-agrodata-design.md](../planejamento/specs/2026-12-27-expansao-agrodata-design.md)
 
 ## Contexto
 

@@ -13,7 +13,7 @@ decisão e consequências — inclusive as negativas.
 | [0006](./0006-http-caching-and-conditional-get.md) | Cache em processo + `ETag`/`304` nos endpoints de leitura | aceito |
 | [0007](./0007-prometheus-metrics-in-process.md) | Métricas Prometheus em processo, sem OpenTelemetry | aceito |
 | [0008](./0008-documentacao-como-criterio-de-aceite.md) | Documentação é critério de aceite e é verificada por CI | aceito |
-| [0009](./0009-superpowers-vendorizado.md) | Metodologia Superpowers vendorizada em `skills/` | aceito |
+| [0009](./0009-superpowers-vendorizado.md) | Metodologia Superpowers vendorizada em `skills/` | substituído |
 | [0010](./0010-cepea-fonte-de-producao.md) | CEPEA/ESALQ como fonte de produção com 9 commodities | aceito |
 | [0011](./0011-dolar-e-analytics.md) | Dólar PTAX fora das superfícies de commodity e analytics honestos | aceito |
 

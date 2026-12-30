@@ -1,7 +1,7 @@
 # Padrões de código
 
 Convenções que valem para os três módulos. O resumo operacional está em
-[`AGENTS.md`](../AGENTS.md); este documento explica **o porquê** e cobre os casos
+[`CONTRIBUTING.md`](../CONTRIBUTING.md); este documento explica **o porquê** e cobre os casos
 que o resumo não alcança.
 
 ## Princípios

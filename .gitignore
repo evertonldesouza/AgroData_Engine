@@ -47,3 +47,10 @@ venv/
 *.db
 *.sqlite
 *.sqlite3
+
+# Instrucoes e pastas locais de assistentes (fora do controle de versao)
+AGENTS.md
+CLAUDE.md
+.claude/
+.cursor/
+.aider*
