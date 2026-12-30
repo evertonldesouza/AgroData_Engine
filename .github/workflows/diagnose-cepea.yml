@@ -69,29 +69,30 @@ jobs:
                         f"`<tr>`={low.count('<tr>')}")
           PY
 
-      - name: Try parsing the CAFE .bin as Excel (annotations)
+      - name: Parse each live workbook with the real parser (annotations)
         run: |
-          pip install -q xlrd
           python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
           import pathlib
 
-          import pandas as pd
+          from agrodata.collectors.cepea_series import parse_series_workbook
 
-          path = pathlib.Path("/tmp/cepea/cafe.bin")
-          try:
-              book = pd.read_excel(path, sheet_name=None, header=None)
-          except Exception as exc:
-              print(f"::error title=cafe-xls::read_excel falhou: {exc}")
-              raise SystemExit(0)
-          for name, frame in book.items():
-              rows = len(frame)
-              cols = list(frame.columns) if rows else []
-              print(f"::notice title=cafe-xls::sheet={name!r} rows={rows} "
-                    f"ncols={len(frame.columns)}")
-              for index in (0, 1, 2, rows - 2, rows - 1):
-                  if 0 <= index < rows:
-                      values = [str(v)[:18] for v in frame.iloc[index].tolist()[:6]]
-                      print(f"::notice title=cafe-row-{index}::{' | '.join(values)}")
+          out = pathlib.Path("/tmp/cepea")
+          print("| Symbol | Samples | First | Last | Last price (BRL) |")
+          print("| --- | --- | --- | --- | --- |")
+          for path in sorted(out.glob("*.bin")):
+              symbol = path.stem.upper()
+              try:
+                  samples = parse_series_workbook(path.read_bytes(), symbol)
+              except Exception as exc:
+                  print(f"| {symbol} | ERRO | {exc} | | |")
+                  print(f"::error title=series-{symbol}::parse falhou: {exc}")
+                  continue
+              first = samples[0].timestamp.date().isoformat() if samples else "-"
+              last = samples[-1].timestamp.date().isoformat() if samples else "-"
+              price = samples[-1].price if samples else "-"
+              print(f"| {symbol} | {len(samples)} | {first} | {last} | {price} |")
+              print(f"::notice title=series-{symbol}::samples={len(samples)}"
+                    f" first={first} last={last} lastprice={price}")
           PY
 
       - name: Warehouse rows per symbol+source (annotations)

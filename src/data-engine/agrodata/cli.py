@@ -83,6 +83,13 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(collect_fx)
     collect_fx.add_argument("--dry-run", action="store_true", help="collect without writing")
 
+    purge = subparsers.add_parser(
+        "purge", help="delete every warehouse row of one source label (maintenance)"
+    )
+    add_common(purge)
+    purge.add_argument("--source", required=True, help="exact Source label to delete")
+    purge.add_argument("--dry-run", action="store_true", help="count matches without deleting")
+
     analytics = subparsers.add_parser("analyze", help="print moving average trends")
     add_common(analytics)
     analytics.add_argument("--window", type=int, default=DEFAULT_WINDOW)
@@ -97,7 +104,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="parse a saved CEPEA page offline (diagnose layout changes)",
     )
     add_common(verify)
-    verify.add_argument("--html", required=True, help="path to a saved indicator page")
+    verify.add_argument(
+        "--html", required=True, help="path to a saved indicator page or series workbook"
+    )
     verify.add_argument("--symbol", required=True, help="symbol the page belongs to")
     verify.add_argument(
         "--series",
@@ -165,6 +174,25 @@ def _backfill(
             f"errors    : {len(report.errors)}",
             f"duration  : {report.duration_ms} ms",
             *(f"  ! {error}" for error in report.errors),
+        ]
+    )
+    _emit(report.as_dict(), as_json=args.json, text=text)
+    return 0 if report.ok else 1
+
+
+def _purge(
+    args: argparse.Namespace, settings: Settings, session_factory: sessionmaker[Session]
+) -> int:
+    from agrodata.purge import run_purge
+
+    report = run_purge(settings, session_factory, source=args.source, dry_run=args.dry_run)
+    text = "\n".join(
+        [
+            f"source    : {report.source}",
+            f"matched   : {report.matched}",
+            f"deleted   : {report.deleted}"
+            + (" (dry run — nothing written)" if report.dry_run else ""),
+            f"duration  : {report.duration_ms} ms",
         ]
     )
     _emit(report.as_dict(), as_json=args.json, text=text)
@@ -336,10 +364,18 @@ def _verify_source(args: argparse.Namespace) -> int:
 
 
 def _verify_series(args: argparse.Namespace) -> int:
-    """Offline check of a saved price-series page (full history)."""
-    from agrodata.collectors.cepea_series import parse_file_series
+    """Offline check of a saved price-series workbook (full history)."""
+    from agrodata.collectors.cepea_series import CepeaParseError, parse_workbook_file
 
-    samples = parse_file_series(args.html, args.symbol)
+    try:
+        samples = parse_workbook_file(args.html, args.symbol)
+    except CepeaParseError as exc:
+        _emit(
+            {"symbol": args.symbol.upper(), "parsed": False, "samples": 0, "error": str(exc)},
+            as_json=args.json,
+            text=f"could not parse {args.html} — {exc}",
+        )
+        return 1
     if not samples:
         _emit(
             {"symbol": args.symbol.upper(), "parsed": False, "samples": 0},
@@ -407,6 +443,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _backfill(args, settings, session_factory)
     if args.command == "collect-fx":
         return _collect_fx(args, settings, session_factory)
+    if args.command == "purge":
+        return _purge(args, settings, session_factory)
     if args.command == "analyze":
         return _analyze(args, session_factory)
 

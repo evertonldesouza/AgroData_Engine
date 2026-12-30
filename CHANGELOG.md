@@ -3,6 +3,29 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [3.4.1] — 2026-12-28
+
+Correções da Fase B reveladas pelo diagnóstico em produção: o backfill tinha
+rodado "verde" sem inserir nada, e o warehouse carregava dados simulados da
+fase A misturados às cotações reais.
+
+### Corrigido
+
+- **Coletor de séries lê o workbook real**: o endpoint
+  `cepea.org.br/br/indicador/series/{commodity}.aspx?id={id}` responde um
+  **workbook Excel 5.0 (OLE2/BIFF5)** — nunca uma tabela HTML. O parser antigo
+  procurava `<tr>` e devolvia 0 amostras; agora `parse_series_workbook`
+  (python-calamine) lê o arquivo binário tipado, o que elimina também a
+  ambiguidade de decimais (`1.737`) que o parser HTML tinha que pular.
+- **Backfill honesto**: payload que não é um workbook (ou série com zero
+  amostras) vira **erro no relatório e exit 1** — um run verde com zero
+  linhas inseridas não é mais possível. Fixtures agora são workbooks reais
+  capturados do CEPEA (café completo desde 02/09/1996 = 7.548 linhas).
+- **Purga de fonte no warehouse**: comando `agrodata purge --source` (com
+  `--dry-run`) e workflow `purge-simulated.yml` para remover as ~1,7 mil
+  linhas "Simulated Market Data" herdadas da fase A — dados constantes que
+  contaminavam volatilidade e correlação.
+
 ## [3.4.0] — 2026-12-28
 
 Fase B: profundidade analítica — backfill de séries completas (café desde 1996), dólar PTAX no warehouse e volatilidade/sazonalidade/correlação na API e no dashboard.
