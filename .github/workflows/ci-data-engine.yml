@@ -47,7 +47,12 @@ jobs:
         run: ruff check .
 
       - name: Ruff format
-        run: ruff format --check .
+        run: |
+          ruff --version
+          ruff format --check . || true
+          ruff format --check . --diff > /tmp/fmt.diff || true
+          head -c 1200 /tmp/fmt.diff | sed 's/^/::notice title=fmt-diff::/' || true
+          ruff format --check .
 
       - name: Mypy (strict)
         run: mypy agrodata
