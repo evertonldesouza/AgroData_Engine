@@ -635,8 +635,20 @@ def clean(repo: Path, revision_range: str, *, apply: bool) -> int:
 
 
 def strip_trailer() -> int:
-    """msg-filter: removes blocked trailer lines from stdin."""
+    """msg-filter: removes blocked trailer lines from stdin.
+
+    Uses DEFAULT_DENYLIST + project .github/identity-denylist.txt from cwd.
+    """
+    import os
     patterns = list(DEFAULT_DENYLIST)
+    denylist_file = Path(os.getcwd()) / ".github" / "identity-denylist.txt"
+    if denylist_file.is_file():
+        patterns.extend(
+            line.strip()
+            for line in denylist_file.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.strip().startswith("#")
+        )
+
     message = sys.stdin.read()
     kept: list[str] = []
 
